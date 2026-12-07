@@ -5,7 +5,6 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Без явного типа сборки собираем Debug (отладочная информация, без оптимизаций)
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Debug)
 endif()
@@ -61,7 +60,6 @@ set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
 set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
 
-# ---------- Тесты ----------
 add_executable(tests
     tests/test_basic.cpp
     tests/test_avl.cpp
@@ -74,7 +72,7 @@ add_executable(tests
     tests/test_complex.cpp
     tests/test_ui.cpp
 )
-# gtest_main даёт готовую функцию main, которая запускает все TEST(...)
+
 target_link_libraries(tests PRIVATE trees GTest::gtest_main)
 target_include_directories(tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_options(tests PRIVATE ${WARNING_FLAGS})

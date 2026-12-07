@@ -22,7 +22,7 @@ struct TreeNode {
     std::unique_ptr<TreeNode<T>> left;
     std::unique_ptr<TreeNode<T>> right;
     int height = 1; 
-    std::size_t size = 1; // размер 
+    std::size_t size = 1;
     
     TreeNode<T>* next = nullptr;
 
@@ -30,22 +30,17 @@ struct TreeNode {
 };
 
 enum class Balancing {
-    kNone, // обычное дерево поиска
-    kAvl, // AVL-дерево: после каждой вставки/удаления выравнивается поворотами
+    kNone, 
+    kAvl, 
 };
 
-// ========== BinarySearchTree<T> - бинарное дерево поиска ==========
-// Для хранения и поиска T должен копироваться и поддерживать operator<.
-// Строковый ввод и вывод дополнительно требуют преобразования T из текста и в текст.
 template <typename T>
 class BinarySearchTree : public ICollection<T>, public IEnumerable<T> {
 public:
     using Node = TreeNode<T>;
     static constexpr std::size_t kNotFound = static_cast<std::size_t>(-1);
 
-    // ---------- Итератор для IEnumerable: симметричный обход (ЛКП), по возрастанию ----------
-    // Хранит стек узлов, до которых ещё нужно дойти. Весь обход - O(n), один шаг - O(1)
-    // в среднем, память - O(h). Если дерево изменить во время обхода, итератор становится недействительным.
+    // ---------- Итератор для IEnumerable: обход (ЛКП) ---------- 
     class TreeEnumerator : public IEnumerator<T> {
     public:
         explicit TreeEnumerator(const Node* root) : root_(root) {}
@@ -81,7 +76,6 @@ public:
         }
 
     private:
-        // Положить в стек узел и всех его левых потомков
         void PushLeftPath(const Node* node) {
             while (node != nullptr) {
                 stack_.Append(node);
@@ -105,8 +99,6 @@ public:
             Thread(other.thread_order_);
     }
 
-    // При перемещении узлы остаются на своих местах в памяти (переезжает только root_),
-    // поэтому прошивка остаётся верной и переходит вместе с узлами.
     BinarySearchTree(BinarySearchTree<T>&& other) noexcept
         : root_(std::move(other.root_)), size_(other.size_), balancing_(other.balancing_),
           thread_head_(other.thread_head_), thread_order_(other.thread_order_),
@@ -115,7 +107,6 @@ public:
         other.ResetThreading();
     }
 
-    // Copy-and-swap: если копирование бросит исключение, *this не изменится
     BinarySearchTree<T>& operator=(const BinarySearchTree<T>& other) {
         if (this != &other) {
             BinarySearchTree<T> copy(other);
@@ -150,7 +141,6 @@ public:
         return node->value;
     }
 
-    // Минимум - самый левый узел, максимум - самый правый. O(h).
     const T& GetMin() const {
         CheckNotEmpty();
         const Node* node = root_.get();
@@ -177,17 +167,16 @@ public:
         while (true) {
             std::size_t left_size = Size(node->left.get());
             if (index < left_size) {
-                node = node->left.get(); // искомый - среди меньших
+                node = node->left.get(); 
             } else if (index == left_size) {
                 return node->value;
             } else {
-                index -= left_size + 1; // пропускаем левое поддерево и сам узел
+                index -= left_size + 1; 
                 node = node->right.get();
             }
         }
     }
 
-    // Сколько элементов меньше value (то есть индекс value по возрастанию).
     std::size_t IndexOf(const T& value) const {
         RequireFiniteValue(value);
         std::size_t index = 0;
@@ -207,15 +196,12 @@ public:
 
     // ---------- Обходы ----------
 
-    // Вызвать visit(значение) для каждого узла в заданном порядке.
-    // visit - функция или лямбда вида void visit(const T& value). O(n).
     template <typename Func>
     void Traverse(TraversalOrder order, Func visit) const {
         const Node* root = root_.get();
         TraverseNodes(root, GetTraversalSteps(order), [&visit](const Node* node) { visit(node->value); });
-    }
+    } 
 
-    // Все значения в заданном порядке (по умолчанию ЛКП - по возрастанию). O(n).
     DynamicArray<T> ToArray(TraversalOrder order = TraversalOrder::kLNR) const {
         DynamicArray<T> result;
         result.Reserve(size_);
@@ -223,12 +209,11 @@ public:
         return result;
     }
 
-    // Итератор для IEnumerable (его удаляет вызывающий). Цикл for (const T& x : tree).
+    // Итератор для IEnumerable. Цикл for (const T& x : tree).
     IEnumerator<T>* GetEnumerator() const override { return new TreeEnumerator(root_.get()); }
 
     // ---------- Прошивка ----------
-    // Узлы связываются в цепочку через next в порядке обхода order (любой из 6).
-    // Прошить дерево в заданном порядке. O(n) время, O(h) память (на время прошивки).
+
     void Thread(TraversalOrder order) {
         const TraversalSteps steps = GetTraversalSteps(order);
         ResetThreading();
@@ -250,14 +235,11 @@ public:
 
     bool IsThreaded() const { return is_threaded_; }
 
-    // Порядок, в котором дерево прошито. Бросает TreeNotThreaded, если не прошито.
     TraversalOrder GetThreadOrder() const {
         CheckThreaded();
         return thread_order_;
     }
 
-    // Обход по прошивке: visit(значение) для каждого узла в порядке прошивки.
-    // O(n) время, O(1) дополнительной памяти. Бросает TreeNotThreaded, если не прошито.
     template <typename Func>
     void TraverseThreaded(Func visit) const {
         CheckThreaded();
@@ -265,9 +247,6 @@ public:
             visit(node->value);
     }
 
-    // То же, но начиная с узла, равного start (сам start тоже посещается).
-    // O(h) на поиск узла + O(1) на каждый следующий.
-    // Бросает TreeNotThreaded, если не прошито, и ElementNotFound, если start нет в дереве.
     template <typename Func>
     void TraverseThreadedFrom(const T& start, Func visit) const {
         CheckThreaded();
@@ -278,9 +257,6 @@ public:
             visit(node->value);
     }
 
-    // ---------- map, where, reduce ----------
-    // func/predicate - функция, лямбда или указатель на функцию (шаблон принимает всё).
-    // Новое дерево из значений func(x) для каждого x. O(n log n) для AVL.
     template <typename U = T, typename Func>
     BinarySearchTree<U> Map(Func func) const {
         BinarySearchTree<U> result(balancing_);
@@ -288,8 +264,6 @@ public:
         return result;
     }
 
-    // Новое дерево из тех x, для которых predicate(x) == true. O(n log n) для AVL.
-    // Порядок вставки КЛП: Where(всегда true) для kNone повторяет форму исходного дерева.
     template <typename Func>
     BinarySearchTree<T> Where(Func predicate) const {
         BinarySearchTree<T> result(balancing_);
@@ -300,9 +274,6 @@ public:
         return result;
     }
 
-    // То есть func(элемент, накопленное) -> новое накопленное, начиная с initial.
-    // Элементы берутся в порядке order (по умолчанию ЛКП - по возрастанию). O(n).
-    // T2 - тип результата, выводится из initial: сумма int в long long - Reduce(f, 0LL).
     template <typename T2, typename Func>
     T2 Reduce(Func func, T2 initial, TraversalOrder order = TraversalOrder::kLNR) const {
         T2 accumulator = std::move(initial);
@@ -312,110 +283,20 @@ public:
 
     // ---------- Сохранение в строку и чтение из строки ----------
 
-    // Сохранить дерево в строку по формату (см. TreeFormat.hpp), например:
-    //   дерево 5 / 3 8, формат "{К}(Л)[П]"  ->  "{5}({3}()[])[{8}()[]]"
-    //   то же дерево, формат "(Л){К}[П]"    ->  "((){3}[]){5}[(){8}[]]"
-    // Закрывающая скобка К и '\' внутри значений экранируются через '\'.
-    // Бросает TreeFormatError, если формат неверный. O(n), без рекурсии.
-    std::string ToFormattedString(const std::string& format = kDefaultTreeFormat) const {
-        const TreeFormat parsed = ParseTreeFormat(format);
-        std::string result;
+    std::string ToFormattedString(
+        const std::string& format = kDefaultTreeFormat) const;
 
-        // Как в TraverseNodes: для узла помним, сколько групп формата уже выведено
-        struct Frame {
-            const Node* node;
-            std::size_t done_parts;
-        };
-        DynamicArray<Frame> stack;
-        if (root_)
-            stack.Append(Frame{root_.get(), 0});
-        while (!stack.IsEmpty()) {
-            Frame& top = stack.GetLast();
-            if (top.done_parts == 3) {
-                stack.RemoveLast();
-                // Узел выведен целиком - значит, закончилось поддерево родителя:
-                // закрываем ту группу родителя, внутри которой мы были
-                if (!stack.IsEmpty())
-                    result += parsed.parts[stack.GetLast().done_parts - 1].close;
-                continue;
-            }
-            const Node* node = top.node; // копируем до Append (см. TraverseNodes)
-            const FormatPart part = parsed.parts[top.done_parts];
-            ++top.done_parts;
+    static BinarySearchTree<T> FromString( 
+        const std::string& text,
+        Balancing balancing = Balancing::kAvl);
 
-            result += part.open;
-            if (part.step == TraversalStep::kNode) {
-                result += EscapeText(ToText(node->value), part.close);
-                result += part.close;
-                continue;
-            }
-            const Node* child = (part.step == TraversalStep::kLeft) ? node->left.get() : node->right.get();
-            if (child != nullptr) {
-                if (NeedsChildMarker(parsed, part))
-                    result += '\\';
-                stack.Append(Frame{child, 0});
-            } else {
-                result += part.close;
-            }
-        }
-        return result;
-    }
-
-    // Старый вызов читает в формате "{К}(Л)[П]".
-    static BinarySearchTree<T> FromString(const std::string& text, Balancing balancing = Balancing::kAvl) {
-        return FromString(text, kDefaultTreeFormat, balancing);
-    }
-
-    static BinarySearchTree<T> FromString(const std::string& text, const std::string& format,
-                                          Balancing balancing = Balancing::kAvl) {
-        const TreeFormat parsed_format = ParseTreeFormat(format);
-        const auto nodes = FormattedTreeParser<T>(text, parsed_format).Parse();
-        BinarySearchTree<T> tree(balancing);
-        if (nodes.IsEmpty())
-            return tree;
-
-        if (balancing == Balancing::kAvl) {
-            // Воспроизводим прямой обход КЛП независимо от порядка групп формата.
-            DynamicArray<std::size_t> pending;
-            pending.Append(0);
-            while (!pending.IsEmpty()) {
-                const auto& node = nodes[pending.GetLast()];
-                pending.RemoveLast();
-                tree.Insert(node.value);
-                if (node.right != kNoParsedNode)
-                    pending.Append(node.right);
-                if (node.left != kNoParsedNode)
-                    pending.Append(node.left);
-            }
-            return tree;
-        }
-
-        // Сначала выделяем память для всех узлов. Затем соединяем их снизу
-        // вверх и вычисляем высоту и размер. Это сохраняет форму за O(n).
-        DynamicArray<std::unique_ptr<Node>> owned;
-        owned.Reserve(nodes.GetCount());
-        for (const auto& node : nodes)
-            owned.Append(std::make_unique<Node>(node.value));
-
-        for (std::size_t i = nodes.GetCount(); i > 0; --i) {
-            const auto& parsed = nodes[i - 1];
-            auto& node = owned[i - 1];
-            if (parsed.left != kNoParsedNode)
-                node->left = std::move(owned[parsed.left]);
-            if (parsed.right != kNoParsedNode)
-                node->right = std::move(owned[parsed.right]);
-            UpdateNode(node.get());
-        }
-        tree.root_ = std::move(owned[0]);
-        tree.size_ = nodes.GetCount();
-        return tree;
-    }
+    static BinarySearchTree<T> FromString(
+        const std::string& text,
+        const std::string& format,
+        Balancing balancing = Balancing::kAvl);
 
     // ---------- Поддеревья ----------
 
-    // Копия поддерева с корнем в узле, равном value. Исходное дерево не меняется.
-    // Режим балансировки - как у исходного. Поддерево AVL-дерева - тоже корректное
-    // AVL-дерево (каждый его узел сбалансирован). O(h + m).
     BinarySearchTree<T> ExtractSubtree(const T& value) const {
         const Node* node = FindNode(value);
         if (node == nullptr)
@@ -426,7 +307,7 @@ public:
         return result;
     }
 
-    // находим кандидат в корень входжения спуском за O(h) и сравниваем поддеревья за O(m). Итого О(h + m).
+    
     bool ContainsSubtree(const BinarySearchTree<T>& pattern) const {
         if (!pattern.root_)
             return true;
@@ -438,12 +319,9 @@ public:
 
     // ---------- Слияние ----------
 
-    // Добавить в дерево все элементы other (объединение множеств).
-    // Возвращает, сколько элементов действительно добавилось (повторы не считаются).
-    // Порядок вставки КЛП.
     std::size_t Merge(const BinarySearchTree<T>& other) {
         if (&other == this)
-            return 0; // a.Merge(a): всё и так уже есть
+            return 0; 
         std::size_t added = 0;
         other.Traverse(TraversalOrder::kNLR, [this, &added](const T& value) {
             if (Insert(value))
@@ -453,12 +331,10 @@ public:
     }
 
     // ---------- Операторы ----------
-    // Доступ только для чтения: изменение ключа на месте нарушило бы порядок поиска.
+
     const T& operator[](std::size_t index) const {
         return Get(index);
     }
-
-    // Составные присваивания меняют текущее дерево, а + и - возвращают копию с изменениями.
 
     BinarySearchTree<T>& operator+=(const T& value) {
         Insert(value);
@@ -542,29 +418,20 @@ public:
     }
 
     // ---------- Печать структуры ----------
-    // Дерево "лёжа на боку": корень слева, правое поддерево сверху, левое снизу.
-    // Каждый узел занимает строку. Отступ зависит от его глубины.
-    //     ┌── 9
-    // ┌── 8
-    // │   └── 7
-    // 5
-    // │   ┌── 4
-    // └── 3
-    //     └── 1
+
+    // Корень выводится первым, затем левая и правая ветви с метками L и R.
     void PrintStructure(std::ostream& out) const {
         if (!root_) {
             out << "(empty)\n";
             return;
         }
-        if (root_->right)
-            PrintBranch(out, root_->right.get(), false);
         PrintNodeLabel(out, root_->value);
         if (root_->left)
-            PrintBranch(out, root_->left.get(), true);
+            PrintBranch(out, root_->left.get(), 'L', !root_->right);
+        if (root_->right)
+            PrintBranch(out, root_->right.get(), 'R', true);
     }
 
-    // ЛКП проверяет глобальный порядок. Равенства высот и размеров
-    // проверяются у каждого узла с учётом метаданных обоих детей.
     bool IsValid() const {
         DynamicArray<const Node*> pending;
         const Node* node = root_.get();
@@ -608,17 +475,13 @@ private:
             throw TreeNotThreaded("BinarySearchTree: tree is not threaded (call Thread first)");
     }
 
-    // Старые next в узлах не стираем (это O(n)): пока is_threaded_ == false, их никто не читает,
-    // а Thread перезаписывает next у каждого узла.
     void ResetThreading() noexcept {
         thread_head_ = nullptr;
         is_threaded_ = false;
     }
 
-    // Эквивалентность через operator<: ни a < b, ни b < a
     static bool Equivalent(const T& a, const T& b) { return !(a < b) && !(b < a); }
 
-    // Совпадают ли два поддерева по форме и значениям. Без рекурсии: свой стек пар узлов.
     static bool SameSubtrees(const Node* first, const Node* second) {
         struct NodePair {
             const Node* first;
@@ -627,11 +490,11 @@ private:
         DynamicArray<NodePair> stack;
         stack.Append(NodePair{first, second});
         while (!stack.IsEmpty()) {
-            NodePair pair = stack.GetLast(); // копия: дальше будет Append
+            NodePair pair = stack.GetLast(); 
             stack.RemoveLast();
             if (pair.first == nullptr || pair.second == nullptr) {
                 if (pair.first != pair.second)
-                    return false; // с одной стороны узел есть, с другой - нет
+                    return false; 
                 continue;
             }
             if (pair.first->size != pair.second->size || !Equivalent(pair.first->value, pair.second->value))
@@ -642,7 +505,7 @@ private:
         return true;
     }
 
-    // Поиск без рекурсии: на каждом шаге уходим влево или вправо - O(h).
+    // Поиск без рекурсии: O(h).
     const Node* FindNode(const T& value) const {
         RequireFiniteValue(value);
         const Node* node = root_.get();
@@ -688,9 +551,7 @@ private:
 
     using Link = std::unique_ptr<Node>*;
 
-    // Первые ссылки хранятся прямо в объекте пути. Высокое дерево
-    // продолжает путь в DynamicArray, не углубляя стек вызовов.
-    class AncestorPath {
+    class AncestorPath { 
     public:
         void Push(Link link) {
             if (count_ < kInlineCount)
@@ -724,7 +585,7 @@ private:
             Node* node = link->get();
             Link child;
             if (value < node->value)
-                child = &node->left;
+                child = &node->left; 
             else if (node->value < value)
                 child = &node->right;
             else
@@ -740,7 +601,7 @@ private:
             Rebalance(*path.Pop());
     }
 
-    bool InsertInto(std::unique_ptr<Node>& root, const T& value) {
+    bool InsertInto(std::unique_ptr<Node>& root, const T& value) { 
         AncestorPath path;
         Link link = LocateLink(root, value, path);
         if (*link)
@@ -760,7 +621,6 @@ private:
             auto child = node->left ? std::move(node->left) : std::move(node->right);
             node = std::move(child);
         } else {
-            // Преемник — минимальный узел правого поддерева.
             auto successor = DetachMin(node->right);
             successor->left = std::move(node->left);
             successor->right = std::move(node->right);
@@ -786,11 +646,10 @@ private:
 
     // ---------- AVL: высоты, баланс, повороты ----------
 
-    static int Height(const Node* node) { return node ? node->height : 0; }
+    static int Height(const Node* node) { return node ? node->height : 0; } 
 
     static std::size_t Size(const Node* node) { return node ? node->size : 0; }
 
-    // Пересчитать высоту и размер узла по детям (у детей они должны быть уже правильными)
     static void UpdateNode(Node* node) {
         int left_height = Height(node->left.get());
         int right_height = Height(node->right.get());
@@ -798,7 +657,6 @@ private:
         node->size = 1 + Size(node->left.get()) + Size(node->right.get());
     }
 
-    // Коэффициент баланса: > 0 - левое поддерево выше, < 0 - правое выше.
     static int BalanceFactor(const Node* node) {
         return Height(node->left.get()) - Height(node->right.get());
     }
@@ -841,7 +699,7 @@ private:
     // ---------- Вспомогательное ----------
 
     static void CopyNodes(const Node* source, std::unique_ptr<Node>& destination) {
-        struct Pending {
+        struct Pending { 
             const Node* source;
             Link destination;
         };
@@ -869,38 +727,31 @@ private:
         out << (label.empty() ? "\"\"" : label) << '\n';
     }
 
-    static void PrintBranch(std::ostream& out, const Node* node, bool is_left) {
+    static void PrintBranch(std::ostream& out, const Node* node, char side, bool is_last) {
         struct Frame {
             const Node* node;
-            bool is_left;
-            int step = 0;
-            std::size_t parent_prefix_size = 0;
+            char side;
+            bool is_last;
+            std::size_t prefix_size;
         };
         std::string prefix;
         DynamicArray<Frame> pending;
-        pending.Append(Frame{node, is_left});
+        pending.Append(Frame{node, side, is_last, 0});
         while (!pending.IsEmpty()) {
-            Frame& frame = pending.GetLast();
-            if (frame.step == 0) {
-                ++frame.step;
-                if (frame.node->right) {
-                    const std::size_t length = prefix.size();
-                    prefix += frame.is_left ? "│   " : "    ";
-                    pending.Append(Frame{frame.node->right.get(), false, 0, length});
-                }
-            } else if (frame.step == 1) {
-                ++frame.step;
-                out << prefix << (frame.is_left ? "└── " : "┌── ");
-                PrintNodeLabel(out, frame.node->value);
-                if (frame.node->left) {
-                    const std::size_t length = prefix.size();
-                    prefix += frame.is_left ? "    " : "│   ";
-                    pending.Append(Frame{frame.node->left.get(), true, 0, length});
-                }
-            } else {
-                prefix.resize(frame.parent_prefix_size);
-                pending.RemoveLast();
-            }
+            const Frame frame = pending.GetLast();
+            pending.RemoveLast();
+            prefix.resize(frame.prefix_size);
+            out << prefix << (frame.is_last ? "`-- " : "+-- ") << frame.side << ": ";
+            PrintNodeLabel(out, frame.node->value);
+
+            // Вертикальная линия продолжается, если у узла есть следующая ветвь на его уровне.
+            prefix += frame.is_last ? "    " : "|   ";
+            const Node* right = frame.node->right.get();
+            const Node* left = frame.node->left.get();
+            if (right)
+                pending.Append(Frame{right, 'R', true, prefix.size()});
+            if (left)
+                pending.Append(Frame{left, 'L', right == nullptr, prefix.size()});
         }
     }
 
@@ -909,15 +760,13 @@ private:
     Balancing balancing_ = Balancing::kAvl;
 
     // Прошивка
-    Node* thread_head_ = nullptr;                         // первый узел цепочки next
-    TraversalOrder thread_order_ = TraversalOrder::kLNR;  // в каком порядке прошито
-    bool is_threaded_ = false;                            // цепочка соответствует дереву
+    Node* thread_head_ = nullptr; // первый узел цепочки next
+    TraversalOrder thread_order_ = TraversalOrder::kLNR;  
+    bool is_threaded_ = false; 
 };
 
 // ========== Свободные операторы ==========
 
-// Объединение: новое дерево из элементов a и b (режим балансировки - как у a).
-// Выражено через +=, как принято: логика объединения написана один раз (Merge).
 template <typename T>
 BinarySearchTree<T> operator+(const BinarySearchTree<T>& a, const BinarySearchTree<T>& b) {
     BinarySearchTree<T> result(a);
@@ -953,8 +802,6 @@ bool operator!=(const BinarySearchTree<T>& a, const BinarySearchTree<T>& b) {
     return !(a == b);
 }
 
-// Печать элементов по возрастанию: {1, 3, 4, 5}; пустое дерево - {}.
-// Не может быть членом класса: у члена левый операнд - сам объект, а здесь слева поток.
 template <typename T>
 std::ostream& operator<<(std::ostream& out, const BinarySearchTree<T>& tree) {
     out << '{';
@@ -965,3 +812,5 @@ std::ostream& operator<<(std::ostream& out, const BinarySearchTree<T>& tree) {
     });
     return out << '}';
 }
+
+#include "BinarySearchTreeSerialization.tpp"

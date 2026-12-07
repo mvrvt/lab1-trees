@@ -249,13 +249,13 @@ TEST(Traversal, PrintStructure) {
     std::ostringstream out;
     tree.PrintStructure(out);
     const std::string expected =
-        "    ┌── 9\n"
-        "┌── 8\n"
-        "│   └── 7\n"
         "5\n"
-        "│   ┌── 4\n"
-        "└── 3\n"
-        "    └── 1\n";
+        "+-- L: 3\n"
+        "|   +-- L: 1\n"
+        "|   `-- R: 4\n"
+        "`-- R: 8\n"
+        "    +-- L: 7\n"
+        "    `-- R: 9\n";
     EXPECT_EQ(out.str(), expected);
 
     BinarySearchTree<int> empty;
@@ -270,14 +270,14 @@ TEST(Traversal, PrintStructureOneChild) {
     right_only.Insert(2);
     std::ostringstream right_out;
     right_only.PrintStructure(right_out);
-    EXPECT_EQ(right_out.str(), "┌── 2\n1\n");
+    EXPECT_EQ(right_out.str(), "1\n`-- R: 2\n");
 
     BinarySearchTree<int> left_only(Balancing::kNone);
     left_only.Insert(2);
     left_only.Insert(1);
     std::ostringstream left_out;
     left_only.PrintStructure(left_out);
-    EXPECT_EQ(left_out.str(), "2\n└── 1\n");
+    EXPECT_EQ(left_out.str(), "2\n`-- L: 1\n");
 }
 
 TEST(Traversal, PrintStructureUtf8AndEmptyLabel) {
@@ -287,7 +287,7 @@ TEST(Traversal, PrintStructureUtf8AndEmptyLabel) {
     tree.Insert("слон");
     std::ostringstream out;
     tree.PrintStructure(out);
-    EXPECT_EQ(out.str(), "┌── слон\nкот\n└── \"\"\n");
+    EXPECT_EQ(out.str(), "кот\n+-- L: \"\"\n`-- R: слон\n");
 
     BinarySearchTree<std::string> empty_label;
     empty_label.Insert("");
@@ -302,7 +302,7 @@ TEST(Traversal, PrintStructureDistinctDoubleLabels) {
     tree.Insert(std::nextafter(1.0, 2.0));
     std::ostringstream out;
     tree.PrintStructure(out);
-    EXPECT_EQ(out.str(), "┌── 1.0000000000000002\n1\n");
+    EXPECT_EQ(out.str(), "1\n`-- R: 1.0000000000000002\n");
 }
 
 TEST(Traversal, PrintStructureDegenerate) {
@@ -315,12 +315,12 @@ TEST(Traversal, PrintStructureDegenerate) {
 
     std::istringstream lines(out.str());
     std::string line;
-    for (int value = n - 1; value > 0; --value) {
-        ASSERT_TRUE(std::getline(lines, line));
-        EXPECT_EQ(line, std::string(static_cast<std::size_t>(value - 1) * 4, ' ') +
-                            "┌── " + std::to_string(value));
-    }
     ASSERT_TRUE(std::getline(lines, line));
     EXPECT_EQ(line, "0");
+    for (int value = 1; value < n; ++value) {
+        ASSERT_TRUE(std::getline(lines, line));
+        EXPECT_EQ(line, std::string(static_cast<std::size_t>(value - 1) * 4, ' ') +
+                            "`-- R: " + std::to_string(value));
+    }
     EXPECT_FALSE(std::getline(lines, line));
 }

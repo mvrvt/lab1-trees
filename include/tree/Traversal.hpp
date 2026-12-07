@@ -45,7 +45,7 @@ inline TraversalSteps GetTraversalSteps(TraversalOrder order) {
     case TraversalOrder::kRNL: return {{S::kRight, S::kNode, S::kLeft}};
     case TraversalOrder::kRLN: return {{S::kRight, S::kLeft, S::kNode}};
     }
-    throw std::invalid_argument("GetTraversalSteps: unknown order"); // сюда не попадём
+    throw std::invalid_argument("GetTraversalSteps: unknown order"); 
 }
 
 // "КЛП", "КПЛ", ... 

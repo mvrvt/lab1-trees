@@ -20,7 +20,7 @@ public:
     double Real() const { return real_; }
     double Imaginary() const { return imaginary_; }
 
-    // Лексикографический порядок ключей для BST и AVL.
+    // Порядок ключей для BST и AVL.
     friend bool operator<(const Complex& a, const Complex& b) {
         if (a.real_ != b.real_)
             return a.real_ < b.real_;

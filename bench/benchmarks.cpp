@@ -5,6 +5,7 @@
 //   ./build-release/benchmarks            -> results/benchmarks.csv, results/memory.csv
 //   ./build-release/benchmarks --huge     -> results/huge.csv (10^8 элементов, нужно ~6 ГБ памяти)
 //   ./build-release/benchmarks --max 100000   (быстрый прогон до 10^5)
+//   ./build-release/benchmarks --comparisons --max 1000000 -> results/search_comparisons.csv
 // Графики по CSV рисует bench/plot.py (matplotlib).
 //
 // Как меряем:
@@ -20,6 +21,7 @@
 #include <charconv>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -230,14 +232,8 @@ void BenchGet(Results& results, const Tree& tree) {
 }
 
 // Три способа обойти все n элементов + сама прошивка.
-// Важно, КАК узлы лежат в памяти:
-// * дерево из случайных данных - узлы, соседние по порядку, разбросаны по куче.
-//   Обход по прошивке - цепочка "прочитай узел -> узнай адрес следующего": каждый шаг
-//   ждёт загрузки из оперативной памяти (~80 нс), процессор не может забежать вперёд.
-//   Обход со стеком быстрее: адреса правых поддеревьев уже известны, и процессор
-//   загружает несколько узлов параллельно;
-// * дерево из отсортированных данных (suffix "_ordered") - узлы выделены подряд,
-//   цепочка next идёт по памяти почти последовательно, и прошивка - самый быстрый обход.
+// Суффикс "_ordered" означает вставку по возрастанию. Порядок вставки может
+// влиять на локальность памяти, точное расположение узлов задаёт аллокатор.
 void BenchTraverse(Results& results, Tree& tree, const std::string& suffix) {
     const std::size_t n = tree.GetCount();
     const int repeats = RepeatsFor(n);
@@ -370,11 +366,55 @@ void RunAll(const std::string& dir, std::size_t max_n) {
         if (n <= 1'000'000)
             BenchGet(results, avl); // n log n с большой константой - 10^7 не добавляет смысла
         BenchTraverse(results, avl, "");
-        Tree ordered = Build(Sorted(n), Balancing::kAvl); // узлы в памяти по порядку
+        Tree ordered = Build(Sorted(n), Balancing::kAvl);
         BenchTraverse(results, ordered, "_ordered");
     }
 
     BenchMemory(dir + "/memory.csv", max_n);
+}
+
+// Считаем вызовы operator< в настоящем Contains(). Время этого режима не измеряем.
+struct CountedKey {
+    int value;
+    inline static std::size_t comparisons = 0;
+
+    bool operator<(const CountedKey& other) const {
+        ++comparisons;
+        return value < other.value;
+    }
+};
+
+void BenchSearchComparisons(std::ofstream& out, const char* variant,
+                            const DynamicArray<int>& input, const DynamicArray<int>& queries,
+                            Balancing balancing) {
+    BinarySearchTree<CountedKey> tree(balancing);
+    for (int value : input)
+        tree.Insert(CountedKey{value});
+
+    std::uint64_t total = 0;
+    std::size_t maximum = 0;
+    for (int query : queries) {
+        CountedKey::comparisons = 0;
+        if (!tree.Contains(CountedKey{query}))
+            throw std::logic_error("expected to find a benchmark key");
+        const std::size_t count = CountedKey::comparisons;
+        total += count;
+        if (count > maximum)
+            maximum = count;
+    }
+    out << variant << ',' << tree.GetCount() << ',' << queries.GetSize()
+        << ',' << total << ',' << maximum << ',' << tree.GetHeight() << '\n';
+}
+
+void RunSearchComparisons(const std::string& dir, std::size_t max_n) {
+    auto out = OpenCsv(dir + "/search_comparisons.csv");
+    out << "variant,n,queries,total_comparisons,max_comparisons,height\n";
+    for (std::size_t n : Sizes(1000, max_n)) {
+        const auto queries = Shuffled(n, 2);
+        BenchSearchComparisons(out, "avl", Shuffled(n, 1), queries, Balancing::kAvl);
+        if (n <= 10'000)
+            BenchSearchComparisons(out, "plain_sorted", Sorted(n), queries, Balancing::kNone);
+    }
 }
 
 // 10^8 элементов: по одному повтору, только AVL (обычное дерево на случайных
@@ -417,9 +457,12 @@ int main(int argc, char** argv) {
     std::string dir = "results";
     std::size_t max_n = 10'000'000;
     bool huge = false;
+    bool comparisons = false;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--huge") == 0) {
             huge = true;
+        } else if (std::strcmp(argv[i], "--comparisons") == 0) {
+            comparisons = true;
         } else if (std::strcmp(argv[i], "--max") == 0 && i + 1 < argc) {
             const char* first = argv[++i];
             const char* last = first + std::strlen(first);
@@ -431,9 +474,13 @@ int main(int argc, char** argv) {
         } else if (std::strcmp(argv[i], "--out") == 0 && i + 1 < argc) {
             dir = argv[++i];
         } else {
-            std::fprintf(stderr, "usage: %s [--max N] [--out DIR] [--huge]\n", argv[0]);
+            std::fprintf(stderr, "usage: %s [--max N] [--out DIR] [--huge | --comparisons]\n", argv[0]);
             return 2;
         }
+    }
+    if (huge && comparisons) {
+        std::fprintf(stderr, "--huge and --comparisons are separate modes\n");
+        return 2;
     }
     if (max_n < 1000 || max_n > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
         std::fprintf(stderr, "--max must be between 1000 and %d\n", std::numeric_limits<int>::max());
@@ -449,6 +496,8 @@ int main(int argc, char** argv) {
         std::filesystem::create_directories(dir);
         if (huge)
             RunHuge(dir);
+        else if (comparisons)
+            RunSearchComparisons(dir, max_n);
         else
             RunAll(dir, max_n);
     } catch (const std::exception& error) {

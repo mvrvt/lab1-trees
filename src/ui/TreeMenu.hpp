@@ -8,6 +8,7 @@
 #include <string>
 
 #include "tree/BinarySearchTree.hpp"
+#include "types/Functions.hpp"
 #include "ui/ElementTraits.hpp"
 #include "ui/Input.hpp"
 
@@ -236,7 +237,13 @@ private:
         std::cout << "Как заполнять:\n  1. Случайные значения\n  2. По возрастанию\n  3. По убыванию\n";
         int mode = static_cast<int>(AskInteger("> ", 1, 3));
         std::size_t max_count = kMaxAutoFill;
-        if (mode != 1 && tree_.GetBalancing() == Balancing::kNone) {
+        if constexpr (std::is_same_v<T, NamedFunction>) {
+            max_count = NamedFunction::kCount - tree_.GetCount();
+            if (max_count == 0) {
+                std::cout << "Все функции уже в дереве.\n";
+                return;
+            }
+        } else if (mode != 1 && tree_.GetBalancing() == Balancing::kNone) {
             // Худший случай: новая "палка" растёт от самого глубокого листа,
             // поэтому итоговая высота может стать height + N
             std::size_t height = tree_.GetHeight();
@@ -254,7 +261,21 @@ private:
 
         auto start = std::chrono::steady_clock::now();
         std::size_t added = 0;
-        if (mode == 1) {
+        if constexpr (std::is_same_v<T, NamedFunction>) {
+            constexpr std::size_t count = NamedFunction::kCount;
+            std::size_t indices[count];
+
+            for (std::size_t i = 0; i < count; ++i)
+                indices[i] = mode == 3 ? count - 1 - i : i;
+
+            if (mode == 1)
+                std::shuffle(indices, indices + count, rng_);
+
+            for (std::size_t i = 0; i < count && added < n; ++i) {
+                if (tree_.Insert(NamedFunction::At(indices[i])))
+                    ++added;
+            }
+        } else if (mode == 1) {
             // Повторы не вставляются, поэтому пробуем, пока не добавится n новых.
             // Диапазон случайных значений в ~10 раз больше n, так что попыток немного;
             // ограничение попыток - защита от вечного цикла.
@@ -297,12 +318,24 @@ private:
     // ---------- Поиск ----------
 
     void FindOne() {
-        T key = AskKey();
-        if (tree_.Contains(key))
-            std::cout << "Найден: " << tree_.Find(key) << "\n";
-        else
-            std::cout << "Не найден.\n";
+    T key = AskKey();
+    if (!tree_.Contains(key)) {
+        std::cout << "Не найден.\n";
+        return;
     }
+
+    const T& found = tree_.Find(key);
+    std::cout << "Найден: " << found << "\n";
+
+    if constexpr (std::is_same_v<T, NamedFunction>) {
+        if (AskYesNo("Вычислить значение функции?")) {
+            const int x = static_cast<int>(AskInteger(
+                "x = ", std::numeric_limits<int>::min(), std::numeric_limits<int>::max()));
+            const int result = found(x);
+            std::cout << found << '(' << x << ") = " << result << '\n';
+        }
+    }
+}
 
     void ShowMinMax() {
         if (tree_.IsEmpty()) {

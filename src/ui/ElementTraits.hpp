@@ -11,9 +11,9 @@
 
 #include "tree/BinarySearchTree.hpp"
 #include "tree/ValueIo.hpp"
+#include "types/Functions.hpp"
 #include "types/Complex.hpp"
 #include "types/Person.hpp"
-#include "ui/DoubleSum.hpp"
 
 // ========== Всё, что меню должно знать о типе элементов ==========
 // Меню (TreeMenu.hpp) написано один раз для любого T. Особенности конкретного типа
@@ -225,13 +225,20 @@ struct ElementTraits<double> {
         };
         return MakeList(entries);
     }
-    static std::string SumOrMean(const BinarySearchTree<double>& tree, TraversalOrder order, bool mean) {
-        if (mean && tree.IsEmpty())
-            return "нет элементов";
-        detail::DoubleSum sum;
-        tree.Traverse(order, [&sum](double value) { sum.Add(value); });
-        return ToText(sum.Result(mean ? tree.GetCount() : 1));
-    }
+    static std::string SumOrMean(const BinarySearchTree<double>& tree,
+                             TraversalOrder order, bool mean) {
+    if (mean && tree.IsEmpty())
+        return "нет элементов";
+
+    const double sum = tree.Reduce(
+        [](double value, double total) { return total + value; },
+        0.0, order);
+
+    if (!std::isfinite(sum))
+        throw std::overflow_error("результат не помещается в double");
+
+    return ToText(mean ? sum / static_cast<double>(tree.GetCount()) : sum);
+}
 
     static EntryList<ReduceEntry<double>> Reduces() {
         static const ReduceEntry<double> entries[] = {
@@ -289,17 +296,23 @@ struct ElementTraits<Complex> {
         return MakeList(entries);
     }
 
-    static EntryList<ReduceEntry<Complex>> Reduces() {
+        static EntryList<ReduceEntry<Complex>> Reduces() {
         static const ReduceEntry<Complex> entries[] = {
             {"сумма",
              [](const BinarySearchTree<Complex>& tree, TraversalOrder order) {
-                 detail::DoubleSum real;
-                 detail::DoubleSum imaginary;
-                 tree.Traverse(order, [&](const Complex& value) {
-                     real.Add(value.Real());
-                     imaginary.Add(value.Imaginary());
-                 });
-                 return ToText(Complex(real.Result(), imaginary.Result()));
+                 const auto sum = tree.Reduce(
+                     [](const Complex& value, std::pair<double, double> total) {
+                         return std::pair<double, double>{
+                             total.first + value.Real(),
+                             total.second + value.Imaginary()
+                         };
+                     },
+                     std::pair<double, double>{0.0, 0.0}, order);
+
+                 if (!std::isfinite(sum.first) || !std::isfinite(sum.second))
+                     throw std::overflow_error("результат не помещается в double");
+
+                 return ToText(Complex(sum.first, sum.second));
              }},
             {"количество элементов", ReduceCount<Complex>},
             {"сцепить в строку", ReduceJoin<Complex>},
@@ -504,6 +517,50 @@ struct ElementTraits<Teacher> : PersonTraitsBase<Teacher> {
     static const char* const* Extras() {
         static const char* departments[] = {"Кафедра-12", "Кафедра-22", "Кафедра-36", "Кафедра-42"};
         return departments;
+    }
+};
+
+template <>
+struct ElementTraits<NamedFunction> {
+    static const char* Name() { return "Функции int -> int"; }
+    static const char* ValueHint() { return "имя: inc1, inc2, negate, square, twice"; }
+    static const char* KeyHint() { return ValueHint(); }
+
+    static const char* ExampleTree() {
+        return "{negate}({inc1}()[{inc2}()[]])[{twice}({square}()[])[]]";
+    }
+
+    static NamedFunction Parse(const std::string& text) {
+        return ParseOrExplain<NamedFunction>(text, ValueHint());
+    }
+
+    static NamedFunction ParseKey(const std::string& text) { return Parse(text); }
+
+    static EntryList<MapEntry<NamedFunction>> Maps() {
+        static const MapEntry<NamedFunction> entries[] = {
+            {"заменить inc1 на inc2", [](const NamedFunction& f) {
+                return f.Name() == "inc1" ? NamedFunction::ByName("inc2") : f;
+            }},
+        };
+        return MakeList(entries);
+    }
+
+    static EntryList<WhereEntry<NamedFunction>> Wheres() {
+        static const WhereEntry<NamedFunction> entries[] = {
+            {"f(3) > 0", [](const NamedFunction& f) { return f(3) > 0; }},
+        };
+        return MakeList(entries);
+    }
+
+    static EntryList<ReduceEntry<NamedFunction>> Reduces() {
+        static const ReduceEntry<NamedFunction> entries[] = {
+            {"последовательно применить функции к 0",
+             [](const BinarySearchTree<NamedFunction>& tree, TraversalOrder order) {
+                 return std::to_string(tree.Reduce(
+                     [](const NamedFunction& f, int acc) { return f(acc); }, 0, order));
+             }},
+        };
+        return MakeList(entries);
     }
 };
 

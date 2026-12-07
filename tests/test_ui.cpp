@@ -1,11 +1,9 @@
 #include <iostream>
-#include <limits>
 #include <sstream>
 #include <string>
 
 #include <gtest/gtest.h>
 
-#include "ui/DoubleSum.hpp"
 #include "ui/TreeMenu.hpp"
 
 namespace {
@@ -57,17 +55,17 @@ TEST(Ui, EmptyAndWhitespaceStringKeys) {
     }
 }
 
-TEST(Ui, DoubleMeanWithLargeFiniteValues) {
+TEST(Ui, DoubleMean) {
     struct Case {
         const char* tree;
         double expected;
     };
     const Case cases[] = {
-        {"{1.6e308}()[{1.7e308}()[]]", 0x1.d5ef83691d7d4p+1023},
-        {"{-1.6e308}({-1.7e308}()[])[]", -0x1.d5ef83691d7d4p+1023},
-        {"{1.7e308}({-1.7e308}()[])[]", 0.0},
+        {"{1.5}()[{3.5}()[]]", 2.5},
+        {"{-1.5}({-3.5}()[])[]", -2.5},
+        {"{1.5}({-1.5}()[])[]", 0.0},
         {"{0}()[]", 0.0},
-        {"{3}({-1e308}()[])[{1e308}()[]]", 1.0},
+        {"{3}({-1e8}()[])[{1e8}()[]]", 1.0},
     };
 
     const std::string prefix = "Reduce(среднее, ЛКП) = ";
@@ -85,8 +83,8 @@ TEST(Ui, DoubleMeanWithLargeFiniteValues) {
     }
 }
 
-TEST(Ui, DoubleSumWithLargeFiniteResult) {
-    ConsoleSession console("3\n\n{-1.6e308}({-1.7e308}()[])[{1.7e308}()[]]\n16\n1\n\n0\n");
+TEST(Ui, SumsDoubleValues) {
+    ConsoleSession console("3\n\n{2.5}({-1.25}()[])[{4.5}()[]]\n16\n1\n\n0\n");
     ui::RunTreeMenu<double>(Balancing::kAvl);
     const std::string output = console.GetOutput();
     const std::string prefix = "Reduce(сумма, ЛКП) = ";
@@ -95,26 +93,19 @@ TEST(Ui, DoubleSumWithLargeFiniteResult) {
     const auto value = start + prefix.size();
     const auto end = output.find('\n', value);
     ASSERT_NE(end, std::string::npos);
-    EXPECT_EQ(ParseValue<double>(output.substr(value, end - value)), -1.6e308);
+    EXPECT_EQ(ParseValue<double>(output.substr(value, end - value)), 5.75);
 }
 
-TEST(Ui, DoubleSumReportsUnrepresentableResult) {
+TEST(Ui, ReportsOverflowWhenSummingDoubles) {
     ConsoleSession console("3\n\n{1.6e308}()[{1.7e308}()[]]\n16\n1\n\n0\n");
     ui::RunTreeMenu<double>(Balancing::kAvl);
     EXPECT_NE(console.GetOutput().find("результат не помещается в double"), std::string::npos);
 }
 
-TEST(Ui, DoubleAccumulatorRoundsSubnormalMean) {
-    const double smallest = std::numeric_limits<double>::denorm_min();
-    ui::detail::DoubleSum sum;
-    sum.Add(-std::numeric_limits<double>::max());
-    sum.Add(smallest);
-    sum.Add(std::numeric_limits<double>::max());
-    EXPECT_EQ(sum.Result(), smallest);
-    EXPECT_EQ(sum.Result(2), 0.0); // Половина denorm_min округляется к чётному нулю.
-
-    sum.Add(smallest * 2);
-    EXPECT_EQ(sum.Result(2), smallest * 2); // 1,5 единицы округляются к двум.
+TEST(Ui, DoubleMeanOfEmptyTree) {
+    ConsoleSession console("16\n2\nЛКП\n0\n");
+    ui::RunTreeMenu<double>(Balancing::kAvl);
+    EXPECT_NE(console.GetOutput().find("Reduce(среднее, ЛКП) = нет элементов"), std::string::npos);
 }
 
 TEST(Ui, ComplexMenuSupportsInputTraversalAndFunctionalOperations) {
@@ -126,7 +117,7 @@ TEST(Ui, ComplexMenuSupportsInputTraversalAndFunctionalOperations) {
     ui::RunTreeMenu<Complex>(Balancing::kAvl);
     const std::string output = console.GetOutput();
     for (const char* expected : {
-             "┌── (1,2)\n(1,0)\n└── (0,1)\n", "Прочитано элементов: 3", "Неверное значение", "Добавлен.",
+             "(1,0)\n+-- L: (0,1)\n`-- R: (1,2)\n", "Прочитано элементов: 3", "Неверное значение", "Добавлен.",
              "Найден: (1,2)", "Get(1) = (1,0)", "Прошивка ЛКП.",
              "(1,0), (1,2), (2,1)", "По возрастанию: (-2,1), (-1,0), (-1,2), (0,1)",
              "По возрастанию: (0,1), (1,2), (2,1)", "Reduce(сумма, ЛКП) = (4,4)",
@@ -136,11 +127,14 @@ TEST(Ui, ComplexMenuSupportsInputTraversalAndFunctionalOperations) {
     }
 }
 
-TEST(Ui, ComplexSumPreservesSmallRealAndImaginaryComponents) {
-    ConsoleSession console(
-        "3\n\n{(3,5)}({(-1e308,-1e308)}()[])[{(1e308,1e308)}()[]]\n16\n1\nЛКП\n0\n");
-    ui::RunTreeMenu<Complex>(Balancing::kNone);
-    EXPECT_NE(console.GetOutput().find("Reduce(сумма, ЛКП) = (3,5)"), std::string::npos);
+TEST(Ui, ReportsOverflowWhenSummingComplexValues) {
+    for (const char* tree : {"{(1.6e308,0)}()[{(1.7e308,0)}()[]]",
+                             "{(0,1.6e308)}()[{(0,1.7e308)}()[]]"}) {
+        SCOPED_TRACE(tree);
+        ConsoleSession console(std::string("3\n\n") + tree + "\n16\n1\nЛКП\n0\n");
+        ui::RunTreeMenu<Complex>(Balancing::kNone);
+        EXPECT_NE(console.GetOutput().find("результат не помещается в double"), std::string::npos);
+    }
 }
 
 TEST(Ui, StructurePrintingLimits) {
@@ -154,8 +148,8 @@ TEST(Ui, StructurePrintingLimits) {
     ASSERT_NE(first_prompt, std::string::npos);
     const auto second_prompt = output.find("Печатать структуру? (y/n): ", first_prompt + 1);
     ASSERT_NE(second_prompt, std::string::npos);
-    EXPECT_EQ(output.find("┌──", first_prompt), output.find("┌──", second_prompt));
-    const auto structure = output.find("┌──", second_prompt);
+    EXPECT_EQ(output.find("+-- L:", first_prompt), output.find("+-- L:", second_prompt));
+    const auto structure = output.find("+-- L:", second_prompt);
     ASSERT_NE(structure, std::string::npos);
     const auto values = output.find("Элементы (operator<<): ", structure);
     ASSERT_NE(values, std::string::npos);

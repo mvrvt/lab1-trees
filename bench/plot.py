@@ -10,9 +10,9 @@ matplotlib стоит в виртуальном окружении .venv вну�
     build.png     - время построения дерева от n (обе оси логарифмические) + n log n и n^2
     height.png    - высота дерева от n и теоретические границы AVL
     search.png    - время одного поиска: AVL, обычное дерево, "палка"
-    ops.png       - время одной операции AVL: вставка, поиск, удаление, Get(i)
-    traverse.png  - время на элемент для трёх способов обхода и для прошивки:
-                    узлы разбросаны по памяти / лежат по порядку
+    search_comparisons.png - число сравнений в Contains(), если есть search_comparisons.csv
+    ops.png       - среднее время по серии вставок, поисков, удалений и Get(i)
+    traverse.png  - время на элемент при разных порядках вставки
 """
 
 import csv
@@ -81,6 +81,25 @@ def load(path):
     for points in data.values():
         points.sort()
     return data
+
+
+def check_timing_data(data):
+    sizes = {n for n, _, _ in data[("build", "avl_random")]}
+    required = [
+        ("build", "avl_sorted"), ("build", "plain_random"),
+        ("search", "avl"), ("search", "plain"), ("remove", "avl"),
+        ("traverse", "iterator"), ("traverse", "traverse"),
+        ("traverse", "thread_build"), ("traverse", "threaded"),
+        ("traverse", "iterator_ordered"), ("traverse", "traverse_ordered"),
+        ("traverse", "thread_build_ordered"), ("traverse", "threaded_ordered"),
+    ]
+    for key in required:
+        missing = sizes - {n for n, _, _ in data[key]}
+        if missing:
+            sys.exit(f"{RESULTS / 'benchmarks.csv'}: неполный замер {key[0]}/{key[1]}, n={min(missing)}. "
+                     "Графики оставлены без изменений.")
+    if not sizes:
+        sys.exit(f"{RESULTS / 'benchmarks.csv'}: нет замеров построения AVL.")
 
 
 def power_of_ten(value, _position=None):
@@ -169,9 +188,18 @@ def plot_build(data):
     setup_n_axis(ax)
     ax.set_ylabel("время построения, с")
     ax.set_title("Построение дерева вставкой n элементов")
-    subtitle(ax, "Обычное дерево на отсортированных данных вырождается в «палку»: время растёт как n²")
+    subtitle(ax, "Все n вставок. Теоретический рост для AVL — n log n, для цепочки BST — n²")
     ax.legend(loc="upper left")
     save(fig, "build.png")
+
+
+def max_avl_height(n):
+    # Минимальное число узлов AVL высоты h: N(h) = 1 + N(h-1) + N(h-2).
+    height, previous, current = 0, 0, 1
+    while current <= n:
+        height += 1
+        previous, current = current, 1 + previous + current
+    return height
 
 
 def plot_height(data):
@@ -195,13 +223,13 @@ def plot_height(data):
         # Идеально заполненное дерево высоты h вмещает 2^h - 1 узлов, поэтому ниже
         # ⌈log₂(n+1)⌉ высота быть не может ни у какого дерева из n узлов
         reference(ax, xs_all, [math.ceil(math.log2(n + 1)) for n in xs_all], "⌈log₂(n+1)⌉ — меньше нельзя", dy=-8)
-        reference(ax, xs_all, [1.44 * math.log2(n + 2) for n in xs_all], "1.44·log₂(n+2) — предел AVL", dy=8)
+        reference(ax, xs_all, [max_avl_height(n) for n in xs_all], "макс. высота AVL", dy=8)
 
     setup_n_axis(ax)
     ax.set_ylim(bottom=0)
-    ax.set_ylabel("высота дерева")
+    ax.set_ylabel("высота дерева, узлы")
     ax.set_title("Высота дерева")
-    subtitle(ax, "У «палки» из отсортированных данных высота равна n, она на график не помещается")
+    subtitle(ax, "Горизонтальная ось логарифмическая. У цепочки BST высота равна n")
     ax.legend(loc="upper left")
     save(fig, "height.png")
 
@@ -219,43 +247,83 @@ def plot_search(data):
 
     ax.set_yscale("log")
     setup_n_axis(ax)
-    ax.set_ylabel("время одного поиска, нс")
+    ax.set_ylabel("среднее время поиска, нс")
     ax.set_title("Поиск элемента (Contains)")
-    subtitle(ax, "Ищем каждый из n элементов в случайном порядке; у «палки» поиск — O(n)")
-    ax.legend(loc="upper left")
+    subtitle(ax, "Ищем все n ключей в случайном порядке. Обе оси логарифмические")
+    ax.legend(loc="upper right")
     save(fig, "search.png")
 
 
 def plot_ops(data):
     fig, ax = plt.subplots(figsize=(8.6, 5.2))
     series = [
-        (("build", "avl_random"), 0, "вставка"),
-        (("search", "avl"), 1, "поиск"),
-        (("remove", "avl"), 2, "удаление"),
-        (("ops", "get_index"), 3, "Get(i)"),
+        (("build", "avl_random"), 0, "Вставка при построении"),
+        (("search", "avl"), 1, "Поиск в готовом дереве"),
+        (("remove", "avl"), 2, "Удаление до пустого дерева"),
+        (("ops", "get_index"), 3, "Get(i) по порядку"),
     ]
     for key, slot, label in series:
         points = data[key]
         if points:
-            xs, ys = line(ax, points, slot, label, per_element=True, scale=1e9)
-            end_label(ax, xs[-1], ys[-1], label)
+            line(ax, points, slot, label, per_element=True, scale=1e9)
 
     setup_n_axis(ax)
     ax.set_ylim(bottom=0)
-    ax.set_ylabel("время одной операции, нс")
-    ax.set_title("Операции AVL-дерева, время на одну")
-    subtitle(ax, "Теория — O(log n); рост круче на больших n из-за промахов кэша: дерево перестаёт помещаться в кэш")
+    ax.set_ylabel("время серии / n, нс")
+    ax.set_title("Операции AVL-дерева, среднее за серию")
+    subtitle(ax, "n — конечный размер при построении и начальный при удалении")
     ax.legend(loc="upper left")
     save(fig, "ops.png")
 
 
+def plot_search_comparisons(path):
+    if not path.exists():
+        return
+    data = defaultdict(list)
+    with path.open(newline="") as file:
+        for row in csv.DictReader(file):
+            n = int(row["n"])
+            mean = int(row["total_comparisons"]) / int(row["queries"])
+            data[row["variant"]].append((n, mean))
+    if not data["avl"] or not data["plain_sorted"]:
+        sys.exit(f"{path}: нужны замеры AVL и обычного BST на отсортированном входе.")
+
+    fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.6), gridspec_kw={"width_ratios": [1.2, 1]})
+    panels = [
+        ("avl", 0, "AVL, случайный порядок вставки"),
+        ("plain_sorted", 3, "Обычное BST, вставка по возрастанию"),
+    ]
+    for ax, (variant, slot, title) in zip(axes, panels):
+        xs, ys = zip(*sorted(data[variant]))
+        if variant == "avl":
+            anchor = len(xs) // 2
+            factor = ys[anchor] / math.log2(xs[anchor] + 1)
+            guide = [xs[0] * (xs[-1] / xs[0]) ** (i / 300) for i in range(301)]
+            ax.plot(guide, [factor * math.log2(n + 1) for n in guide],
+                    color=REFERENCE, linestyle="--", label="c · log₂(n + 1)")
+        ax.plot(xs, ys, color=SERIES[slot], marker="o", label="Замер",
+                markeredgecolor=SURFACE, markeredgewidth=1.2, zorder=3)
+        ax.set_title(title, fontsize=10.5, pad=8)
+        ax.set_xlabel("число узлов n")
+        ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}".replace(",", " ")))
+        ax.legend(loc="lower right" if variant == "avl" else "upper left")
+    axes[0].set_ylabel("сравнений ключей на поиск")
+    fig.suptitle("Поиск Contains(): число сравнений", x=0.02, ha="left",
+                 fontsize=13, fontweight="bold")
+    fig.text(0.02, 0.88, "Среднее по всем ключам дерева. Обе оси линейные, шкалы панелей различаются",
+             color=TEXT_SECONDARY, fontsize=9.5)
+    fig.tight_layout(rect=(0, 0, 1, 0.86))
+    fig.savefig(PLOTS / "search_comparisons.png", dpi=150)
+    plt.close(fig)
+    print(f"  {PLOTS / 'search_comparisons.png'}")
+
+
 def plot_traverse(data):
-    # Две панели с общей логарифмической осью y: одно и то же дерево (AVL),
-    # но узлы в памяти лежат по-разному
+    # Две панели с общей логарифмической осью y для разных порядков вставки.
     fig, axes = plt.subplots(1, 2, figsize=(11.5, 5.4), sharey=True)
     panels = [
-        ("", "Узлы разбросаны по памяти", "вставка в случайном порядке"),
-        ("_ordered", "Узлы лежат в памяти по порядку", "вставка по возрастанию"),
+        ("", "Вставка в случайном порядке"),
+        ("_ordered", "Вставка по возрастанию"),
     ]
     series = [
         ("iterator", 0, "итератор (for по дереву)"),
@@ -263,7 +331,7 @@ def plot_traverse(data):
         ("thread_build", 2, "Thread — построение прошивки"),
         ("threaded", 3, "обход по прошивке"),
     ]
-    for ax, (suffix, title, note) in zip(axes, panels):
+    for ax, (suffix, title) in zip(axes, panels):
         for variant, slot, label in series:
             points = data[("traverse", variant + suffix)]
             if points:
@@ -271,14 +339,13 @@ def plot_traverse(data):
         setup_n_axis(ax)
         ax.set_yscale("log")
         ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
-        ax.set_title(f"{title} ({note})", fontsize=10.5, pad=8)
+        ax.set_title(title, fontsize=10.5, pad=8)
     axes[0].set_ylabel("время на один элемент, нс")
     axes[0].legend(loc="upper left")
     fig.suptitle("Обход всех n элементов AVL-дерева", x=0.01, ha="left",
                  fontsize=13, fontweight="bold", color=TEXT)
-    fig.text(0.01, 0.875, "Прошивка — цепочка next: каждый шаг ждёт загрузки следующего узла.\n"
-             "Узлы разбросаны — промах кэша на каждом шаге; лежат подряд — прошивка самый быстрый обход",
-             ha="left", color=TEXT_SECONDARY, fontsize=9.5, linespacing=1.5)
+    fig.text(0.01, 0.88, "Каждая операция обрабатывает все n узлов за O(n). На графике — время, делённое на n",
+             ha="left", color=TEXT_SECONDARY, fontsize=9.5)
     fig.tight_layout(rect=(0, 0, 1, 0.86))
     path = PLOTS / "traverse.png"
     fig.savefig(path, dpi=150)
@@ -290,6 +357,7 @@ def main():
     data = load(RESULTS / "benchmarks.csv")
     if not data:
         sys.exit(f"нет {RESULTS / 'benchmarks.csv'} - сначала ./build-release/benchmarks")
+    check_timing_data(data)
     # 10^8 (если запускали benchmarks --huge) - продолжение тех же линий
     for key, points in load(RESULTS / "huge.csv").items():
         data[key] = sorted(data[key] + points)
@@ -299,6 +367,7 @@ def main():
     plot_build(data)
     plot_height(data)
     plot_search(data)
+    plot_search_comparisons(RESULTS / "search_comparisons.csv")
     plot_ops(data)
     plot_traverse(data)
 
