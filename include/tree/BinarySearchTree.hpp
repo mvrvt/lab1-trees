@@ -10,24 +10,12 @@
 #include "lab2_files/Exceptions.hpp"
 #include "lab2_files/ICollection.hpp"
 #include "lab2_files/IEnumerable.hpp"
+#include "tree/BSTEnumerator.hpp"
 #include "tree/TreeExceptions.hpp"
 #include "tree/TreeFormat.hpp"
 #include "tree/TreeParser.hpp"
 #include "tree/Traversal.hpp"
 #include "tree/ValueIo.hpp"
-
-template <typename T>
-struct TreeNode {
-    T value;
-    std::unique_ptr<TreeNode<T>> left;
-    std::unique_ptr<TreeNode<T>> right;
-    int height = 1; 
-    std::size_t size = 1;
-    
-    TreeNode<T>* next = nullptr;
-
-    explicit TreeNode(const T& new_value) : value(new_value) {}
-};
 
 enum class Balancing {
     kNone, 
@@ -37,55 +25,27 @@ enum class Balancing {
 template <typename T>
 class BinarySearchTree : public ICollection<T>, public IEnumerable<T> {
 public:
-    using Node = TreeNode<T>;
-    static constexpr std::size_t kNotFound = static_cast<std::size_t>(-1);
+    struct BSTNode {
+        explicit BSTNode(const T& new_value) : value(new_value) {}
 
-    // ---------- Итератор для IEnumerable ---------- 
-    class TreeEnumerator : public IEnumerator<T> {
-    public:
-        explicit TreeEnumerator(const Node* root) : root_(root) {}
-
-        bool MoveNext() override {
-            if (!started_) {
-                started_ = true;
-                PushLeftPath(root_); 
-            } else if (current_ != nullptr) {
-                PushLeftPath(current_->right.get());
-            }
-            if (stack_.IsEmpty()) {
-                current_ = nullptr;
-                return false;
-            }
-            current_ = stack_.GetLast();
-            stack_.RemoveLast();
-            return true;
-        }
-
-        const T& Current() const override {
-            if (current_ == nullptr)
-                throw IndexOutOfRange("TreeEnumerator: no current element");
-            return current_->value;
-        }
-
-        void Reset() override {
-            started_ = false;
-            current_ = nullptr;
-            stack_.Clear();
-        }
+        const T& GetValue() const { return value; }
+        const BSTNode* GetLeft() const { return left.get(); }
+        const BSTNode* GetRight() const { return right.get(); }
 
     private:
-        void PushLeftPath(const Node* node) {
-            while (node != nullptr) {
-                stack_.Append(node);
-                node = node->left.get();
-            }
-        }
+        friend class BinarySearchTree<T>;
 
-        const Node* root_;
-        const Node* current_ = nullptr;
-        DynamicArray<const Node*> stack_;
-        bool started_ = false;
+        T value;
+        std::unique_ptr<BSTNode> left;
+        std::unique_ptr<BSTNode> right;
+        int height = 1;
+        std::size_t size = 1;
+        
+        BSTNode* next = nullptr;
     };
+
+    using Node = BSTNode;
+    static constexpr std::size_t kNotFound = static_cast<std::size_t>(-1);
 
     explicit BinarySearchTree(Balancing balancing = Balancing::kAvl) : balancing_(balancing) {}
 
@@ -128,6 +88,9 @@ public:
     Balancing GetBalancing() const { return balancing_; }
 
     std::size_t GetHeight() const { return static_cast<std::size_t>(Height(root_.get())); }
+
+    // Корень для обхода только для чтения. После изменения дерева начните обход заново.
+    const BSTNode* GetRoot() const { return root_.get(); }
 
     // ---------- Поиск ----------
     bool Contains(const T& value) const { return FindNode(value) != nullptr; }
@@ -208,7 +171,7 @@ public:
     }
 
     // Итератор для IEnumerable. Цикл for (const T& x : tree).
-    IEnumerator<T>* GetEnumerator() const override { return new TreeEnumerator(root_.get()); }
+    IEnumerator<T>* GetEnumerator() const override { return new BSTEnumerator<T>(GetRoot()); }
 
     // ---------- Прошивка ----------
 

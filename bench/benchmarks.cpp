@@ -297,7 +297,8 @@ std::size_t HeapInUse() {
 void BenchMemory(const std::string& path, std::size_t max_n) {
     auto out = OpenCsv(path);
     out << "n,heap_bytes,bytes_per_node,sizeof_node\n";
-    std::printf("\nПамять: sizeof(TreeNode<int>) = %zu байт\n", sizeof(TreeNode<int>));
+    const std::size_t node_size = sizeof(Tree::BSTNode);
+    std::printf("\nПамять: sizeof(BinarySearchTree<int>::BSTNode) = %zu байт\n", node_size);
     double last_per_node = 0;
     for (std::size_t n = 1000; n <= max_n; n *= 10) {
         DynamicArray<int> input = Shuffled(n, 7);
@@ -311,7 +312,7 @@ void BenchMemory(const std::string& path, std::size_t max_n) {
         }
         std::size_t used = after - before;
         last_per_node = static_cast<double>(used) / static_cast<double>(n);
-        out << n << ',' << used << ',' << last_per_node << ',' << sizeof(TreeNode<int>) << '\n';
+        out << n << ',' << used << ',' << last_per_node << ',' << node_size << '\n';
         std::printf("  n = %10zu  куча +%12zu байт  = %.1f байт на узел\n", n, used, last_per_node);
     }
     out.close();
