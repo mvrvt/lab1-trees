@@ -4,30 +4,21 @@
 #include <string>
 
 // ========== Порядки обхода бинарного дерева ==========
-// Обход - это посещение каждого узла ровно один раз. В каждом узле нужно сделать
-// три действия: посетить сам узел (К - корень), обойти левое поддерево (Л)
-// и обойти правое поддерево (П). Порядок этих трёх действий и задаёт обход.
-// Всего перестановок 3! = 6:
-//
-//   КЛП (NLR) - прямой (pre-order)      ЛКП (LNR) - симметричный (in-order):
-//   КПЛ (NRL)                                       для дерева поиска даёт значения по возрастанию
-//   ЛПК (LRN) - обратный (post-order)   ПКЛ (RNL) - значения по убыванию
-//   ПЛК (RLN)
 
 // Одно действие в узле
 enum class TraversalStep {
-    kNode,  // К: посетить узел
-    kLeft,  // Л: обойти левое поддерево
-    kRight, // П: обойти правое поддерево
+    kNode,  
+    kLeft,
+    kRight,
 };
 
 enum class TraversalOrder {
-    kNLR, // КЛП
-    kNRL, // КПЛ
-    kLNR, // ЛКП
-    kLRN, // ЛПК
-    kRNL, // ПКЛ
-    kRLN, // ПЛК
+    kNLR, 
+    kNRL, 
+    kLNR, 
+    kLRN, 
+    kRNL, 
+    kRLN, 
 };
 
 // Три действия обхода в нужном порядке
@@ -48,7 +39,6 @@ inline TraversalSteps GetTraversalSteps(TraversalOrder order) {
     throw std::invalid_argument("GetTraversalSteps: unknown order"); 
 }
 
-// "КЛП", "КПЛ", ... 
 inline std::string ToString(TraversalOrder order) {
     switch (order) {
     case TraversalOrder::kNLR: return "КЛП";

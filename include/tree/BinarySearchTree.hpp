@@ -40,7 +40,7 @@ public:
     using Node = TreeNode<T>;
     static constexpr std::size_t kNotFound = static_cast<std::size_t>(-1);
 
-    // ---------- Итератор для IEnumerable: обход (ЛКП) ---------- 
+    // ---------- Итератор для IEnumerable ---------- 
     class TreeEnumerator : public IEnumerator<T> {
     public:
         explicit TreeEnumerator(const Node* root) : root_(root) {}
@@ -50,8 +50,6 @@ public:
                 started_ = true;
                 PushLeftPath(root_); 
             } else if (current_ != nullptr) {
-                // Следующий после current_ - самый левый узел его правого поддерева,
-                // а если правого поддерева нет - ближайший предок, лежащий в стеке
                 PushLeftPath(current_->right.get());
             }
             if (stack_.IsEmpty()) {
