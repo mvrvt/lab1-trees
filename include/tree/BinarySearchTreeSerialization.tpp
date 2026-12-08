@@ -6,7 +6,7 @@
 // Закрывающая скобка К и '\' внутри значений экранируются через '\'.
 // Бросает TreeFormatError, если формат неверный. O(n), без рекурсии.
 template <typename T>
-std::string BinarySearchTree<T>::ToFormattedString(const std::string& format) const {
+std::string BinarySearchTree<T, void>::ToFormattedString(const std::string& format) const {
     const TreeFormat parsed = ParseTreeFormat(format);
     std::string result;
 
@@ -52,13 +52,13 @@ std::string BinarySearchTree<T>::ToFormattedString(const std::string& format) co
 
 // Старый вызов читает в формате "{К}(Л)[П]".
 template <typename T>
-BinarySearchTree<T> BinarySearchTree<T>::FromString(const std::string& text, Balancing balancing) {
+BinarySearchTree<T> BinarySearchTree<T, void>::FromString(const std::string& text, Balancing balancing) {
     return FromString(text, kDefaultTreeFormat, balancing);
 }
 
 template <typename T>
-BinarySearchTree<T> BinarySearchTree<T>::FromString(const std::string& text, const std::string& format,
-                                                   Balancing balancing) {
+BinarySearchTree<T> BinarySearchTree<T, void>::FromString(const std::string& text, const std::string& format,
+                                                         Balancing balancing) {
     const TreeFormat parsed_format = ParseTreeFormat(format);
     const auto nodes = FormattedTreeParser<T>(text, parsed_format).Parse();
     BinarySearchTree<T> tree(balancing);

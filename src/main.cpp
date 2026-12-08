@@ -9,6 +9,7 @@
 #include "types/Complex.hpp"
 #include "types/Person.hpp"
 #include "ui/Demo.hpp"
+#include "ui/FunctionDictionaryMenu.hpp"
 #include "ui/Input.hpp"
 #include "ui/TreeMenu.hpp"
 
@@ -32,9 +33,10 @@ void RunMainMenu() {
                      "  5. Teacher (id Фамилия Имя год кафедра)\n"
                      "  6. Демонстрация без ввода\n"
                      "  7. Complex (комплексное число в формате (a,b))\n"
-                     "  8. Функции int -> int\n"
+                     "  8. Функции int -> int (каталог)\n"
+                     "  9. Словарь функций int -> int (ключ int)\n"
                      "  0. Выход\n";
-        switch (ui::AskChoice(8)) {
+        switch (ui::AskChoice(9)) {
         case 0: return;
         case 1: ui::RunTreeMenu<int>(AskBalancing()); break;
         case 2: ui::RunTreeMenu<double>(AskBalancing()); break;
@@ -44,6 +46,7 @@ void RunMainMenu() {
         case 6: std::cout << "\n"; ui::RunDemo(); break;
         case 7: ui::RunTreeMenu<Complex>(AskBalancing()); break;
         case 8: ui::RunTreeMenu<NamedFunction>(AskBalancing()); break;
+        case 9: ui::RunFunctionDictionaryMenu(AskBalancing()); break;
         }
     }
 }

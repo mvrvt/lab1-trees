@@ -4,12 +4,12 @@
 #include "lab2_files/Exceptions.hpp"
 #include "lab2_files/IEnumerator.hpp"
 
-template <typename T>
+template <typename T, typename TValue>
 class BinarySearchTree;
 
 template <typename T>
 class BSTEnumerator : public IEnumerator<T> {
-    using Node = typename BinarySearchTree<T>::BSTNode;
+    using Node = typename BinarySearchTree<T, void>::BSTNode;
 
 public:
     explicit BSTEnumerator(const Node* root) : root_(root) {}

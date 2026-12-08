@@ -22,8 +22,11 @@ enum class Balancing {
     kAvl, 
 };
 
+template <typename T, typename TValue = void>
+class BinarySearchTree;
+
 template <typename T>
-class BinarySearchTree : public ICollection<T>, public IEnumerable<T> {
+class BinarySearchTree<T, void> : public ICollection<T>, public IEnumerable<T> {
 public:
     struct BSTNode {
         explicit BSTNode(const T& new_value) : value(new_value) {}
@@ -382,15 +385,20 @@ public:
 
     // Корень выводится первым, затем левая и правая ветви с метками L и R.
     void PrintStructure(std::ostream& out) const {
+        PrintStructure(out, [](const T& value) { return ToText(value); });
+    }
+
+    template <typename Label>
+    void PrintStructure(std::ostream& out, Label label) const {
         if (!root_) {
             out << "(empty)\n";
             return;
         }
-        PrintNodeLabel(out, root_->value);
+        PrintNodeLabel(out, label(root_->value));
         if (root_->left)
-            PrintBranch(out, root_->left.get(), 'L', !root_->right);
+            PrintBranch(out, root_->left.get(), 'L', !root_->right, label);
         if (root_->right)
-            PrintBranch(out, root_->right.get(), 'R', true);
+            PrintBranch(out, root_->right.get(), 'R', true, label);
     }
 
     bool IsValid() const {
@@ -683,12 +691,12 @@ private:
         }
     }
 
-    static void PrintNodeLabel(std::ostream& out, const T& value) {
-        const std::string label = ToText(value);
+    static void PrintNodeLabel(std::ostream& out, const std::string& label) {
         out << (label.empty() ? "\"\"" : label) << '\n';
     }
 
-    static void PrintBranch(std::ostream& out, const Node* node, char side, bool is_last) {
+    template <typename Label>
+    static void PrintBranch(std::ostream& out, const Node* node, char side, bool is_last, Label& label) {
         struct Frame {
             const Node* node;
             char side;
@@ -703,7 +711,7 @@ private:
             pending.RemoveLast();
             prefix.resize(frame.prefix_size);
             out << prefix << (frame.is_last ? "`-- " : "+-- ") << frame.side << ": ";
-            PrintNodeLabel(out, frame.node->value);
+            PrintNodeLabel(out, label(frame.node->value));
 
             // Вертикальная линия продолжается, если у узла есть следующая ветвь на его уровне.
             prefix += frame.is_last ? "    " : "|   ";
@@ -775,3 +783,4 @@ std::ostream& operator<<(std::ostream& out, const BinarySearchTree<T>& tree) {
 }
 
 #include "BinarySearchTreeSerialization.tpp"
+#include "BinarySearchTreeKeyed.tpp"
