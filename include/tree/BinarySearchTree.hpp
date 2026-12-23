@@ -3,8 +3,10 @@
 #include <cstddef> // std::size_t
 #include <memory>  // std::unique_ptr, std::make_unique
 #include <utility> // std::move, std::swap
+#include <variant> // std::variant, std::get_if
+#include <optional> // std::optional
 #include <ostream> // std::ostream
-#include <string>
+#include <string> // std::string
 
 #include "lab2_files/DynamicArray.hpp"
 #include "lab2_files/Exceptions.hpp"
@@ -28,19 +30,61 @@ class BinarySearchTree;
 template <typename T>
 class BinarySearchTree<T, void> : public ICollection<T>, public IEnumerable<T> {
 public:
+    struct BSTNode;
+
+private:
+    // Одна связь хранит либо владеющий указатель на потомка, либо прошивку.
+    class NodeLink {
+    public:
+        BSTNode* get() const {
+            const auto* child = std::get_if<std::unique_ptr<BSTNode>>(&pointer_);
+            return child ? child->get() : nullptr;
+        }
+
+        explicit operator bool() const { return get() != nullptr; }
+        BSTNode* operator->() const { return get(); }
+
+        NodeLink& operator=(std::unique_ptr<BSTNode> child) noexcept {
+            pointer_ = std::move(child);
+            return *this;
+        }
+
+        bool IsThread() const { return std::holds_alternative<BSTNode*>(pointer_); }
+
+        BSTNode* GetThread() const {
+            const auto* thread = std::get_if<BSTNode*>(&pointer_);
+            return thread ? *thread : nullptr;
+        }
+
+        void SetThread(BSTNode* node) noexcept { pointer_ = node; }
+
+        void ClearThread() noexcept {
+            if (IsThread())
+                pointer_ = std::unique_ptr<BSTNode>();
+        }
+
+    private:
+        std::variant<std::unique_ptr<BSTNode>, BSTNode*> pointer_;
+    };
+
+public:
     struct BSTNode {
         explicit BSTNode(const T& new_value) : value(new_value) {}
 
         const T& GetValue() const { return value; }
         const BSTNode* GetLeft() const { return left.get(); }
         const BSTNode* GetRight() const { return right.get(); }
+        bool IsLeftThread() const { return left.IsThread(); }
+        bool IsRightThread() const { return right.IsThread(); }
+        const BSTNode* GetLeftThread() const { return left.GetThread(); }
+        const BSTNode* GetRightThread() const { return right.GetThread(); }
 
     private:
         friend class BinarySearchTree<T>;
 
         T value;
-        std::unique_ptr<BSTNode> left;
-        std::unique_ptr<BSTNode> right;
+        NodeLink left;
+        NodeLink right;
         int height = 1;
         std::size_t size = 1;
     };
@@ -54,11 +98,16 @@ public:
         : BinarySearchTree(other.balancing_) {
         CopyNodes(other.root_.get(), root_);
         size_ = other.size_;
+        if (other.is_threaded_)
+            Thread(other.thread_order_);
     }
 
     BinarySearchTree(BinarySearchTree<T>&& other) noexcept
-        : root_(std::move(other.root_)), size_(other.size_), balancing_(other.balancing_) {
+        : root_(std::move(other.root_)), size_(other.size_), balancing_(other.balancing_),
+          thread_head_(other.thread_head_), thread_order_(other.thread_order_),
+          is_threaded_(other.is_threaded_) {
         other.size_ = 0;
+        other.ResetThreading();
     }
 
     BinarySearchTree<T>& operator=(const BinarySearchTree<T>& other) {
@@ -85,6 +134,9 @@ public:
 
     std::size_t GetHeight() const { return static_cast<std::size_t>(Height(root_.get())); }
 
+    // Корень для чтения структуры и прошивающих ссылок.
+    const BSTNode* GetRoot() const { return root_.get(); }
+
     // ---------- Поиск ----------
     bool Contains(const T& value) const { return FindNode(value) != nullptr; }
 
@@ -92,6 +144,22 @@ public:
         const Node* node = FindNode(value);
         if (node == nullptr)
             throw ElementNotFound("BinarySearchTree::Find: element not found");
+        return node->value;
+    }
+
+    const T& GetMin() const {
+        CheckNotEmpty();
+        const Node* node = root_.get();
+        while (node->left)
+            node = node->left.get();
+        return node->value;
+    }
+
+    const T& GetMax() const {
+        CheckNotEmpty();
+        const Node* node = root_.get();
+        while (node->right)
+            node = node->right.get();
         return node->value;
     }
 
@@ -148,6 +216,64 @@ public:
 
     // Итератор для IEnumerable. Цикл for (const T& x : tree).
     IEnumerator<T>* GetEnumerator() const override { return new BSTEnumerator<T>(root_.get()); } //TODO: задавать как поле
+
+    // ---------- Прошивка ----------
+
+    void Thread(TraversalOrder order) {
+        const TraversalSteps steps = GetTraversalSteps(order);
+        const bool right_first = IsRightFirst(order);
+        Node* first = nullptr;
+        Node* previous = nullptr;
+
+        TraverseNodes(root_.get(), steps, [&](Node* node) {
+            auto& predecessor = LinkForSide(node, right_first);
+            if (!predecessor)
+                predecessor.SetThread(previous);
+
+            if (previous) {
+                auto& successor = LinkForSide(previous, !right_first);
+                if (!successor)
+                    successor.SetThread(node);
+            } else {
+                first = node;
+            }
+            previous = node;
+        });
+
+        if (previous) {
+            auto& successor = LinkForSide(previous, !right_first);
+            if (!successor)
+                successor.SetThread(nullptr);
+        }
+
+        thread_head_ = first;
+        thread_order_ = order;
+        is_threaded_ = true;
+    }
+
+    bool IsThreaded() const { return is_threaded_; }
+
+    TraversalOrder GetThreadOrder() const {
+        CheckThreaded();
+        return thread_order_;
+    }
+
+    template <typename Func>
+    void TraverseThreaded(Func visit) const {
+        CheckThreaded();
+        for (const Node* node = thread_head_; node; node = NextThreaded(node))
+            visit(node->value);
+    }
+
+    template <typename Func>
+    void TraverseThreadedFrom(const T& start, Func visit) const {
+        CheckThreaded();
+        const Node* node = FindNode(start);
+        if (!node)
+            throw ElementNotFound("BinarySearchTree::TraverseThreadedFrom: element not found");
+        for (; node; node = NextThreaded(node))
+            visit(node->value);
+    }
 
     template <typename U = T, typename Func>
     BinarySearchTree<U> Map(Func func) const {
@@ -284,8 +410,13 @@ public:
     }
 
     void Clear() noexcept {
+        ResetThreading();
         while (root_) {
+            root_->left.ClearThread();
+            root_->right.ClearThread();
             if (root_->left) {
+                // Поворот переносит правую связь левого потомка.
+                root_->left->right.ClearThread();
                 RotateRight(root_);
             } else {
                 auto next = std::move(root_->right);
@@ -299,6 +430,9 @@ public:
         std::swap(root_, other.root_);
         std::swap(size_, other.size_);
         std::swap(balancing_, other.balancing_);
+        std::swap(thread_head_, other.thread_head_);
+        std::swap(thread_order_, other.thread_order_);
+        std::swap(is_threaded_, other.is_threaded_);
     }
 
     // ---------- Печать структуры ----------
@@ -359,6 +493,88 @@ private:
             throw EmptyCollection("BinarySearchTree: tree is empty");
     }
 
+    void CheckThreaded() const {
+        if (!is_threaded_)
+            throw TreeNotThreaded("BinarySearchTree: tree is not threaded (call Thread first)");
+    }
+
+    void ResetThreading() noexcept {
+        thread_head_ = nullptr;
+        is_threaded_ = false;
+    }
+
+    // Удаляем прошивающие ссылки до изменения структуры и освобождения узлов.
+    void Unthread() {
+        if (!is_threaded_)
+            return;
+        TraverseNodes(root_.get(), GetTraversalSteps(TraversalOrder::kNLR), [](Node* node) {
+            node->left.ClearThread();
+            node->right.ClearThread();
+        });
+        ResetThreading();
+    }
+
+    static bool IsRightFirst(TraversalOrder order) {
+        return order == TraversalOrder::kNRL ||
+               order == TraversalOrder::kRNL ||
+               order == TraversalOrder::kRLN;
+    }
+
+    template <typename NodePtr>
+    static auto& LinkForSide(NodePtr node, bool right) {
+        return right ? node->right : node->left;
+    }
+
+    // Поиск родителя используется в обратном обходе, когда нет ссылки на преемника.
+    const Node* FindParent(const Node* node) const {
+        const Node* parent = nullptr;
+        const Node* current = root_.get();
+        while (current != node) {
+            parent = current;
+            current = node->value < current->value ? current->left.get() : current->right.get();
+        }
+        return parent;
+    }
+
+    const Node* NextThreaded(const Node* node) const {
+        const bool right_first = IsRightFirst(thread_order_);
+        const auto& first = LinkForSide(node, right_first);
+        const auto& second = LinkForSide(node, !right_first);
+
+        // Прямой обход: сначала первый потомок, затем второй потомок или прошивка.
+        if (thread_order_ == TraversalOrder::kNLR || thread_order_ == TraversalOrder::kNRL) {
+            if (first)
+                return first.get();
+            return second ? second.get() : second.GetThread();
+        }
+
+        if (second.IsThread())
+            return second.GetThread();
+
+        // Симметричный обход: первый узел второго поддерева.
+        if (thread_order_ == TraversalOrder::kLNR || thread_order_ == TraversalOrder::kRNL) {
+            node = second.get();
+            while (LinkForSide(node, right_first))
+                node = LinkForSide(node, right_first).get();
+            return node;
+        }
+
+        // Обратный обход: родитель или первый лист его ещё не посещённого поддерева.
+        const Node* parent = FindParent(node);
+        if (!parent)
+            return nullptr;
+        const auto& sibling = LinkForSide(parent, !right_first);
+        if (!sibling || sibling.get() == node)
+            return parent;
+
+        node = sibling.get();
+        while (LinkForSide(node, right_first) || LinkForSide(node, !right_first)) {
+            const auto& child = LinkForSide(node, right_first);
+            node = child ? child.get() : LinkForSide(node, !right_first).get();
+        }
+        return node;
+    }
+
     static bool Equivalent(const T& a, const T& b) { return !(a < b) && !(b < a); }
 
     static bool SameSubtrees(const Node* first, const Node* second) {
@@ -407,8 +623,11 @@ private:
         };
 
         DynamicArray<Frame> stack;
-        if (root != nullptr)
+        if (root != nullptr) {
+            // Весь стек выделяется до первого visit (в том числе при Thread/Unthread).
+            stack.Reserve(static_cast<std::size_t>(root->height));
             stack.Append(Frame{root, 0});
+        }
         while (!stack.IsEmpty()) {
             Frame& top = stack.GetLast();
             if (top.done_steps == 3) {
@@ -428,7 +647,7 @@ private:
         }
     }
 
-    using Link = std::unique_ptr<Node>*;
+    using Link = NodeLink*;
 
     class AncestorPath { 
     public:
@@ -458,7 +677,7 @@ private:
         DynamicArray<Link> overflow_;
     };
 
-    Link LocateLink(std::unique_ptr<Node>& root, const T& value, AncestorPath& path) {
+    Link LocateLink(NodeLink& root, const T& value, AncestorPath& path) {
         Link link = &root;
         while (*link) {
             Node* node = link->get();
@@ -480,22 +699,25 @@ private:
             Rebalance(*path.Pop());
     }
 
-    bool InsertInto(std::unique_ptr<Node>& root, const T& value) {
+    bool InsertInto(NodeLink& root, const T& value) {
         AncestorPath path;
         Link link = LocateLink(root, value, path);
         if (*link)
             return false;
-        *link = std::make_unique<Node>(value);
+        auto child = std::make_unique<Node>(value);
+        Unthread();
+        *link = std::move(child);
         RepairPath(path);
         return true;
     }
 
-    bool RemoveFrom(std::unique_ptr<Node>& root, const T& value) {
+    bool RemoveFrom(NodeLink& root, const T& value) {
         AncestorPath path;
         auto& node = *LocateLink(root, value, path);
         if (!node)
             return false;
 
+        Unthread();
         if (!node->left || !node->right) {
             auto child = node->left ? std::move(node->left) : std::move(node->right);
             node = std::move(child);
@@ -510,7 +732,7 @@ private:
         return true;
     }
 
-    std::unique_ptr<Node> DetachMin(std::unique_ptr<Node>& root) {
+    NodeLink DetachMin(NodeLink& root) {
         AncestorPath path;
         Link link = &root;
         while ((*link)->left) {
@@ -540,8 +762,8 @@ private:
         return Height(node->left.get()) - Height(node->right.get());
     }
 
-    static void RotateRight(std::unique_ptr<Node>& node) {
-        std::unique_ptr<Node> new_root = std::move(node->left);
+    static void RotateRight(NodeLink& node) {
+        NodeLink new_root = std::move(node->left);
         node->left = std::move(new_root->right);
         UpdateNode(node.get());
         new_root->right = std::move(node);
@@ -549,8 +771,8 @@ private:
         node = std::move(new_root);
     }
 
-    static void RotateLeft(std::unique_ptr<Node>& node) {
-        std::unique_ptr<Node> new_root = std::move(node->right);
+    static void RotateLeft(NodeLink& node) {
+        NodeLink new_root = std::move(node->right);
         node->right = std::move(new_root->left);
         UpdateNode(node.get());
         new_root->left = std::move(node);
@@ -558,7 +780,7 @@ private:
         node = std::move(new_root);
     }
 
-    void Rebalance(std::unique_ptr<Node>& node) {
+    void Rebalance(NodeLink& node) {
         UpdateNode(node.get());
         if (balancing_ == Balancing::kNone)
             return;
@@ -577,7 +799,7 @@ private:
 
     // ---------- Вспомогательное ----------
 
-    static void CopyNodes(const Node* source, std::unique_ptr<Node>& destination) {
+    static void CopyNodes(const Node* source, NodeLink& destination) {
         struct Pending { 
             const Node* source;
             Link destination;
@@ -634,9 +856,12 @@ private:
         }
     }
 
-    std::unique_ptr<Node> root_;
+    NodeLink root_;
     std::size_t size_ = 0;
     Balancing balancing_ = Balancing::kAvl;
+    Node* thread_head_ = nullptr;
+    TraversalOrder thread_order_ = TraversalOrder::kLNR;
+    bool is_threaded_ = false;
 };
 
 // ========== Свободные операторы ==========

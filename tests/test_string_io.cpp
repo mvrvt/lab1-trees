@@ -304,9 +304,11 @@ TEST(StringIo, DeepCustomStringIsLoadedWithoutRecursiveInsert) {
     EXPECT_EQ(copy.GetMax(), count);
     EXPECT_EQ(tree.GetMax(), count - 1);
 
-    Tree traversed_copy(tree);
+    tree.Thread(TraversalOrder::kLNR);
+    Tree threaded_copy(tree);
+    ASSERT_TRUE(threaded_copy.IsThreaded());
     std::size_t visited = 0;
-    traversed_copy.Traverse(TraversalOrder::kLNR, [&visited](int value) {
+    threaded_copy.TraverseThreaded([&visited](int value) {
         EXPECT_EQ(static_cast<std::size_t>(value), visited);
         ++visited;
     });
