@@ -58,16 +58,7 @@ TEST(ComplexType, BstAndAvlOperations) {
         }
         EXPECT_EQ(index, 5U);
 
-        for (const auto order : {TraversalOrder::kNLR, TraversalOrder::kNRL, TraversalOrder::kLNR,
-                                 TraversalOrder::kLRN, TraversalOrder::kRNL, TraversalOrder::kRLN}) {
-            const auto expected = tree.ToArray(order);
-            tree.Thread(order);
-            index = 0;
-            tree.TraverseThreaded([&](const Complex& key) { EXPECT_EQ(key, expected.Get(index++)); });
-            EXPECT_EQ(index, tree.GetCount());
-        }
         ASSERT_TRUE(tree.Remove(Complex(1, 0)));
-        EXPECT_FALSE(tree.IsThreaded());
         EXPECT_FALSE(tree.Contains(Complex(1, 0)));
         EXPECT_TRUE(tree.IsValid());
     }

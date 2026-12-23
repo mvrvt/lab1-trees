@@ -43,8 +43,6 @@ public:
         std::unique_ptr<BSTNode> right;
         int height = 1;
         std::size_t size = 1;
-        
-        BSTNode* next = nullptr;
     };
 
     using Node = BSTNode;
@@ -56,16 +54,11 @@ public:
         : BinarySearchTree(other.balancing_) {
         CopyNodes(other.root_.get(), root_);
         size_ = other.size_;
-        if (other.is_threaded_)
-            Thread(other.thread_order_);
     }
 
     BinarySearchTree(BinarySearchTree<T>&& other) noexcept
-        : root_(std::move(other.root_)), size_(other.size_), balancing_(other.balancing_),
-          thread_head_(other.thread_head_), thread_order_(other.thread_order_),
-          is_threaded_(other.is_threaded_) {
+        : root_(std::move(other.root_)), size_(other.size_), balancing_(other.balancing_) {
         other.size_ = 0;
-        other.ResetThreading();
     }
 
     BinarySearchTree<T>& operator=(const BinarySearchTree<T>& other) {
@@ -92,9 +85,6 @@ public:
 
     std::size_t GetHeight() const { return static_cast<std::size_t>(Height(root_.get())); }
 
-    // Корень для обхода только для чтения. После изменения дерева начните обход заново.
-    const BSTNode* GetRoot() const { return root_.get(); }
-
     // ---------- Поиск ----------
     bool Contains(const T& value) const { return FindNode(value) != nullptr; }
 
@@ -105,25 +95,8 @@ public:
         return node->value;
     }
 
-    const T& GetMin() const {
-        CheckNotEmpty();
-        const Node* node = root_.get();
-        while (node->left)
-            node = node->left.get();
-        return node->value;
-    }
-
-    const T& GetMax() const {
-        CheckNotEmpty();
-        const Node* node = root_.get();
-        while (node->right)
-            node = node->right.get();
-        return node->value;
-    }
-
     // ---------- Доступ по индексу (ICollection) ----------
 
-    // index-й по возрастанию элемент (Get(0) - минимум). O(h).
     const T& Get(std::size_t index) const override {
         if (index >= size_)
             throw IndexOutOfRange("BinarySearchTree::Get: index out of range");
@@ -174,52 +147,7 @@ public:
     }
 
     // Итератор для IEnumerable. Цикл for (const T& x : tree).
-    IEnumerator<T>* GetEnumerator() const override { return new BSTEnumerator<T>(GetRoot()); }
-
-    // ---------- Прошивка ----------
-
-    void Thread(TraversalOrder order) {
-        const TraversalSteps steps = GetTraversalSteps(order);
-        ResetThreading();
-
-        Node* first = nullptr;
-        Node* previous = nullptr;
-        TraverseNodes(root_.get(), steps, [&first, &previous](Node* node) {
-            node->next = nullptr;
-            if (previous == nullptr)
-                first = node;
-            else
-                previous->next = node;
-            previous = node;
-        });
-        thread_head_ = first;
-        thread_order_ = order;
-        is_threaded_ = true;
-    }
-
-    bool IsThreaded() const { return is_threaded_; }
-
-    TraversalOrder GetThreadOrder() const {
-        CheckThreaded();
-        return thread_order_;
-    }
-
-    template <typename Func>
-    void TraverseThreaded(Func visit) const {
-        CheckThreaded();
-        for (const Node* node = thread_head_; node != nullptr; node = node->next)
-            visit(node->value);
-    }
-
-    template <typename Func>
-    void TraverseThreadedFrom(const T& start, Func visit) const {
-        CheckThreaded();
-        const Node* node = FindNode(start);
-        if (node == nullptr)
-            throw ElementNotFound("BinarySearchTree::TraverseThreadedFrom: element not found");
-        for (; node != nullptr; node = node->next)
-            visit(node->value);
-    }
+    IEnumerator<T>* GetEnumerator() const override { return new BSTEnumerator<T>(root_.get()); } //TODO: задавать как поле
 
     template <typename U = T, typename Func>
     BinarySearchTree<U> Map(Func func) const {
@@ -229,7 +157,7 @@ public:
     }
 
     template <typename Func>
-    BinarySearchTree<T> Where(Func predicate) const {
+    BinarySearchTree<T> Where(Func predicate) const { //TODO: Ставить явное ограничение на функцию
         BinarySearchTree<T> result(balancing_);
         Traverse(TraversalOrder::kNLR, [&result, &predicate](const T& value) {
             if (predicate(value))
@@ -341,21 +269,17 @@ public:
 
     bool Insert(const T& value) {
         RequireFiniteValue(value);
-        bool inserted = InsertInto(root_, value);
-        if (inserted) {
+        const bool inserted = InsertInto(root_, value);
+        if (inserted)
             ++size_;
-            ResetThreading(); 
-        }
         return inserted;
     }
 
     bool Remove(const T& value) {
         RequireFiniteValue(value);
-        bool removed = RemoveFrom(root_, value);
-        if (removed) {
+        const bool removed = RemoveFrom(root_, value);
+        if (removed)
             --size_;
-            ResetThreading(); 
-        }
         return removed;
     }
 
@@ -369,16 +293,12 @@ public:
             }
         }
         size_ = 0;
-        ResetThreading();
     }
 
     void Swap(BinarySearchTree<T>& other) noexcept {
         std::swap(root_, other.root_);
         std::swap(size_, other.size_);
         std::swap(balancing_, other.balancing_);
-        std::swap(thread_head_, other.thread_head_);
-        std::swap(thread_order_, other.thread_order_);
-        std::swap(is_threaded_, other.is_threaded_);
     }
 
     // ---------- Печать структуры ----------
@@ -437,16 +357,6 @@ private:
     void CheckNotEmpty() const {
         if (size_ == 0)
             throw EmptyCollection("BinarySearchTree: tree is empty");
-    }
-
-    void CheckThreaded() const {
-        if (!is_threaded_)
-            throw TreeNotThreaded("BinarySearchTree: tree is not threaded (call Thread first)");
-    }
-
-    void ResetThreading() noexcept {
-        thread_head_ = nullptr;
-        is_threaded_ = false;
     }
 
     static bool Equivalent(const T& a, const T& b) { return !(a < b) && !(b < a); }
@@ -570,7 +480,7 @@ private:
             Rebalance(*path.Pop());
     }
 
-    bool InsertInto(std::unique_ptr<Node>& root, const T& value) { 
+    bool InsertInto(std::unique_ptr<Node>& root, const T& value) {
         AncestorPath path;
         Link link = LocateLink(root, value, path);
         if (*link)
@@ -631,17 +541,17 @@ private:
     }
 
     static void RotateRight(std::unique_ptr<Node>& node) {
-        std::unique_ptr<Node> new_root = std::move(node->left); 
+        std::unique_ptr<Node> new_root = std::move(node->left);
         node->left = std::move(new_root->right);
         UpdateNode(node.get());
-        new_root->right = std::move(node); 
+        new_root->right = std::move(node);
         UpdateNode(new_root.get());
         node = std::move(new_root);
     }
 
     static void RotateLeft(std::unique_ptr<Node>& node) {
-        std::unique_ptr<Node> new_root = std::move(node->right); 
-        node->right = std::move(new_root->left); 
+        std::unique_ptr<Node> new_root = std::move(node->right);
+        node->right = std::move(new_root->left);
         UpdateNode(node.get());
         new_root->left = std::move(node);
         UpdateNode(new_root.get());
@@ -651,7 +561,7 @@ private:
     void Rebalance(std::unique_ptr<Node>& node) {
         UpdateNode(node.get());
         if (balancing_ == Balancing::kNone)
-            return; 
+            return;
 
         int balance = BalanceFactor(node.get());
         if (balance > 1) {
@@ -724,14 +634,9 @@ private:
         }
     }
 
-    std::unique_ptr<Node> root_; 
+    std::unique_ptr<Node> root_;
     std::size_t size_ = 0;
     Balancing balancing_ = Balancing::kAvl;
-
-    // Прошивка
-    Node* thread_head_ = nullptr; // первый узел цепочки next
-    TraversalOrder thread_order_ = TraversalOrder::kLNR;  
-    bool is_threaded_ = false; 
 };
 
 // ========== Свободные операторы ==========

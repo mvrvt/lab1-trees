@@ -50,7 +50,7 @@ std::string BinarySearchTree<T, void>::ToFormattedString(const std::string& form
     return result;
 }
 
-// Старый вызов читает в формате "{К}(Л)[П]".
+// Читает в формате "{К}(Л)[П]".
 template <typename T>
 BinarySearchTree<T> BinarySearchTree<T, void>::FromString(const std::string& text, Balancing balancing) {
     return FromString(text, kDefaultTreeFormat, balancing);

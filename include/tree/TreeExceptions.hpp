@@ -14,14 +14,6 @@ public:
     explicit ElementNotFound(const std::string& message) : std::runtime_error(message) {}
 };
 
-// Обход по прошивке вызван, когда дерево не прошито (или прошивка устарела
-// после изменения дерева). Это ошибка логики вызывающего кода, поэтому logic_error.
-class TreeNotThreaded : public std::logic_error {
-public:
-    explicit TreeNotThreaded(const char* message) : std::logic_error(message) {}
-    explicit TreeNotThreaded(const std::string& message) : std::logic_error(message) {}
-};
-
 // Неверная строка формата сохранения, например "{К}(К)[П]" или "{К}(Л)".
 class TreeFormatError : public std::invalid_argument {
 public:

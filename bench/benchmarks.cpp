@@ -231,10 +231,10 @@ void BenchGet(Results& results, const Tree& tree) {
     results.Add("ops", "get_index", tree.GetCount(), seconds);
 }
 
-// Три способа обойти все n элементов + сама прошивка.
+// Два способа обойти все n элементов в ЛКП.
 // Суффикс "_ordered" означает вставку по возрастанию. Порядок вставки может
 // влиять на локальность памяти, точное расположение узлов задаёт аллокатор.
-void BenchTraverse(Results& results, Tree& tree, const std::string& suffix) {
+void BenchTraverse(Results& results, const Tree& tree, const std::string& suffix) {
     const std::size_t n = tree.GetCount();
     const int repeats = RepeatsFor(n);
 
@@ -258,23 +258,6 @@ void BenchTraverse(Results& results, Tree& tree, const std::string& suffix) {
         return elapsed;
     });
     results.Add("traverse", "traverse" + suffix, n, traverse);
-
-    double thread = MedianOf(repeats, [&] {
-        Stopwatch watch;
-        tree.Thread(TraversalOrder::kLNR);
-        return watch.Seconds();
-    });
-    results.Add("traverse", "thread_build" + suffix, n, thread);
-
-    double threaded = MedianOf(repeats, [&] {
-        long long sum = 0;
-        Stopwatch watch;
-        tree.TraverseThreaded([&sum](const int& value) { sum += value; });
-        double elapsed = watch.Seconds();
-        g_sink = g_sink + sum;
-        return elapsed;
-    });
-    results.Add("traverse", "threaded" + suffix, n, threaded);
 }
 
 // ---------- Память ----------

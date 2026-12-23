@@ -89,9 +89,7 @@ def check_timing_data(data):
         ("build", "avl_sorted"), ("build", "plain_random"),
         ("search", "avl"), ("search", "plain"), ("remove", "avl"),
         ("traverse", "iterator"), ("traverse", "traverse"),
-        ("traverse", "thread_build"), ("traverse", "threaded"),
         ("traverse", "iterator_ordered"), ("traverse", "traverse_ordered"),
-        ("traverse", "thread_build_ordered"), ("traverse", "threaded_ordered"),
     ]
     for key in required:
         missing = sizes - {n for n, _, _ in data[key]}
@@ -328,8 +326,6 @@ def plot_traverse(data):
     series = [
         ("iterator", 0, "итератор (for по дереву)"),
         ("traverse", 1, "Traverse (свой стек)"),
-        ("thread_build", 2, "Thread — построение прошивки"),
-        ("threaded", 3, "обход по прошивке"),
     ]
     for ax, (suffix, title) in zip(axes, panels):
         for variant, slot, label in series:

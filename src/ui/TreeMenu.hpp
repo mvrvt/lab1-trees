@@ -65,7 +65,7 @@ private:
         void (TreeMenu::*action)();
     };
 
-    static constexpr std::size_t kItemCount = 22;
+    static constexpr std::size_t kItemCount = 20;
 
     static const Item* Items() {
         static const Item items[kItemCount] = {
@@ -80,8 +80,6 @@ private:
             {nullptr, "Номер элемента: IndexOf(x)", &TreeMenu::IndexOf},
             {"Обход и печать", "Показать структуру дерева", &TreeMenu::ShowStructure},
             {nullptr, "Обход в заданном порядке (КЛП, ЛКП, ПКЛ, ... или NLR, LNR, ...)", &TreeMenu::TraverseInOrder},
-            {nullptr, "Прошить дерево по выбранному обходу", &TreeMenu::ThreadTree},
-            {nullptr, "Обход по прошивке (весь или с заданного элемента)", &TreeMenu::TraverseThreaded},
             {"Map, Where, Reduce", "Map - применить функцию к каждому элементу", &TreeMenu::DoMap},
             {nullptr, "Where - оставить элементы по условию", &TreeMenu::DoWhere},
             {nullptr, "Reduce - свернуть дерево в одно значение", &TreeMenu::DoReduce},
@@ -100,7 +98,6 @@ private:
     void PrintStatus() const {
         std::cout << "[" << Traits::Name() << " | " << BalancingName(tree_.GetBalancing())
                   << " | элементов: " << tree_.GetCount() << " | высота: " << tree_.GetHeight()
-                  << " | прошивка: " << (tree_.IsThreaded() ? ToString(tree_.GetThreadOrder()) : "нет")
                   << "]\n";
     }
 
@@ -125,7 +122,7 @@ private:
     }
 
     // Печатает значения через запятую, но не больше kValuesPrintLimit штук;
-    // остальные только считает. Передаётся в Traverse / TraverseThreaded как функция.
+    // остальные только считает. Передаётся в Traverse как функция.
     class LimitedPrinter {
     public:
         void operator()(const T& value) {
@@ -388,30 +385,6 @@ private:
         TraversalOrder order = AskOrder();
         std::cout << ToString(order) << ": ";
         PrintValues(tree_, order);
-    }
-
-    void ThreadTree() {
-        TraversalOrder order = AskOrder();
-        tree_.Thread(order);
-        std::cout << "Дерево прошито в порядке " << ToString(order)
-                  << ". Прошивка сбросится при любом изменении дерева.\n";
-    }
-
-    void TraverseThreaded() {
-        if (!tree_.IsThreaded()) {
-            std::cout << "Дерево не прошито (или изменилось после прошивки). Сначала пункт 12.\n";
-            return;
-        }
-        LimitedPrinter printer;
-        auto print = [&printer](const T& value) { printer(value); };
-        std::cout << "Прошивка " << ToString(tree_.GetThreadOrder()) << ".\n";
-        if (AskYesNo("Начать с заданного элемента?")) {
-            T key = AskKey("С какого элемента");
-            tree_.TraverseThreadedFrom(key, print);
-        } else {
-            tree_.TraverseThreaded(print);
-        }
-        printer.Finish();
     }
 
     // ---------- Map, Where, Reduce ----------
