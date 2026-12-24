@@ -1,4 +1,9 @@
 .PHONY: all rebuild rebuild-release run run-release run-tests run-tests-release clean
+.PHONY: build-benchmarks benchmarks benchmark-comparisons
+
+BENCHMARK_PYTHON ?= .venv/bin/python
+BENCHMARK_RESULTS ?= results
+BENCHMARK_ARGS ?=
 
 all: run
 
@@ -15,7 +20,10 @@ rebuild-release:
 run: rebuild
 	./build/lab1
 
-run-release: rebuild-release
+rrr: rebuild-release
+	./build-release/lab1
+
+run-release:
 	./build-release/lab1
 
 run-tests:
@@ -24,8 +32,17 @@ run-tests:
 run-tests-release:
 	./build-release/tests
 
-benchmarks: rebuild-release
-	python3 bench/plot.py
+build-benchmarks:
+	cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release -DENABLE_SANITIZERS=OFF
+	cmake --build build-release --target benchmarks
+
+benchmarks: build-benchmarks
+	./build-release/benchmarks $(BENCHMARK_ARGS) --out "$(BENCHMARK_RESULTS)"
+	"$(BENCHMARK_PYTHON)" bench/plot.py "$(BENCHMARK_RESULTS)"
+
+benchmark-comparisons: build-benchmarks
+	./build-release/benchmarks --comparisons --max 1000000 $(BENCHMARK_ARGS) --out "$(BENCHMARK_RESULTS)"
+	"$(BENCHMARK_PYTHON)" bench/plot.py "$(BENCHMARK_RESULTS)" --comparisons-only
 
 clean:
 	rm -rf build

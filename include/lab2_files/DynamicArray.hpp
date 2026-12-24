@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>     // std::size_t
+#include <limits>      // std::numeric_limits
 #include <stdexcept>   // std::invalid_argument
 #include <type_traits> // std::is_trivially_destructible_v
 #include <utility>     // std::move, std::swap
@@ -53,7 +54,7 @@ public:
     DynamicArray() = default;
 
     // count элементов, равных T() (для чисел - нули)
-    explicit DynamicArray(std::size_t count) {
+    explicit DynamicArray(unsigned long count) {
         Allocate(count);
         try {
             for (std::size_t i = 0; i < count; ++i)
@@ -66,7 +67,7 @@ public:
     }
 
     // count копий value
-    DynamicArray(std::size_t count, const T& value) {
+    DynamicArray(unsigned long count, const T& value) {
         Allocate(count);
         try {
             for (std::size_t i = 0; i < count; ++i)
@@ -79,7 +80,7 @@ public:
     }
 
     // Копия count элементов обычного массива items
-    DynamicArray(const T* items, std::size_t count) {
+    DynamicArray(const T* items, unsigned long count) {
         if (items == nullptr && count > 0)
             throw std::invalid_argument("DynamicArray: items is nullptr");
         CopyFrom(items, count);
@@ -119,9 +120,9 @@ public:
     ~DynamicArray() override { delete[] data_; }
 
     // ---------- Информация ----------
-    std::size_t GetCount() const override { return size_; }
-    std::size_t GetSize() const { return size_; } // то же, что GetCount (название из задания)
-    std::size_t GetCapacity() const { return capacity_; }
+    unsigned long GetCount() const override { return size_; }
+    unsigned long GetSize() const { return size_; } // то же, что GetCount (название из задания)
+    unsigned long GetCapacity() const { return capacity_; }
 
     // ---------- Доступ (все методы проверяют индекс) ----------
     const T& Get(std::size_t index) const override {
@@ -176,8 +177,9 @@ public:
         } else {
             // value может ссылаться на элемент этого же массива (arr.Append(arr[0])),
             // а старый буфер при росте удаляется - поэтому сначала копируем
+            const unsigned long new_size = NextSize();
             T copy(value);
-            Grow(size_ + 1);
+            Grow(new_size);
             data_[size_] = std::move(copy);
         }
         ++size_;
@@ -187,8 +189,9 @@ public:
         if (size_ < capacity_) {
             data_[size_] = std::move(value);
         } else {
+            const unsigned long new_size = NextSize();
             T moved(std::move(value));
-            Grow(size_ + 1);
+            Grow(new_size);
             data_[size_] = std::move(moved);
         }
         ++size_;
@@ -209,9 +212,10 @@ public:
     void InsertAt(T&& value, std::size_t index) {
         if (index > size_)
             throw IndexOutOfRange("DynamicArray::InsertAt: index out of range");
+        const unsigned long new_size = NextSize();
         T moved(std::move(value)); // value может быть элементом этого же массива
         if (size_ == capacity_)
-            Grow(size_ + 1);
+            Grow(new_size);
         for (std::size_t i = size_; i > index; --i)
             data_[i] = std::move(data_[i - 1]);
         data_[index] = std::move(moved);
@@ -238,7 +242,7 @@ public:
     void Clear() { Resize(0); }
 
     // Изменить количество элементов. Новые элементы равны T(), лишние удаляются
-    void Resize(std::size_t new_size) {
+    void Resize(unsigned long new_size) {
         if (new_size > capacity_)
             Grow(new_size);
         if (new_size > size_) {
@@ -253,7 +257,7 @@ public:
     }
 
     // Заранее выделить память под new_capacity элементов (количество элементов не меняется)
-    void Reserve(std::size_t new_capacity) {
+    void Reserve(unsigned long new_capacity) {
         if (new_capacity <= capacity_)
             return;
         T* new_data = new T[new_capacity];
@@ -297,7 +301,7 @@ private:
     }
 
     // Только для конструкторов: выделить буфер, когда массив ещё пуст
-    void Allocate(std::size_t count) {
+    void Allocate(unsigned long count) {
         if (count > 0) {
             data_ = new T[count];
             capacity_ = count;
@@ -305,7 +309,7 @@ private:
     }
 
     // Только для конструкторов: стать копией count элементов items
-    void CopyFrom(const T* items, std::size_t count) {
+    void CopyFrom(const T* items, unsigned long count) {
         Allocate(count);
         try {
             for (std::size_t i = 0; i < count; ++i)
@@ -317,15 +321,24 @@ private:
         size_ = count;
     }
 
+    unsigned long NextSize() const {
+        if (size_ == std::numeric_limits<unsigned long>::max())
+            throw std::length_error("DynamicArray: element count limit reached");
+        return size_ + 1;
+    }
+
     // Увеличить ёмкость хотя бы до min_capacity: вдвое (или до 4, если массив пуст)
-    void Grow(std::size_t min_capacity) {
-        std::size_t new_capacity = (capacity_ == 0) ? 4 : capacity_ * 2;
-        if (new_capacity < min_capacity)
-            new_capacity = min_capacity;
+    void Grow(unsigned long min_capacity) {
+        constexpr unsigned long limit = std::numeric_limits<unsigned long>::max();
+        unsigned long new_capacity = min_capacity;
+        if (capacity_ == 0 && min_capacity < 4)
+            new_capacity = 4;
+        else if (capacity_ <= limit / 2 && capacity_ * 2 > min_capacity)
+            new_capacity = capacity_ * 2;
         Reserve(new_capacity);
     }
 
     T* data_ = nullptr;
-    std::size_t size_ = 0;
-    std::size_t capacity_ = 0;
+    unsigned long size_ = 0;
+    unsigned long capacity_ = 0;
 };

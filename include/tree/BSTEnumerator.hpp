@@ -1,16 +1,13 @@
 #pragma once
 
+#include <memory>
+
 #include "lab2_files/DynamicArray.hpp"
 #include "lab2_files/Exceptions.hpp"
 #include "lab2_files/IEnumerator.hpp"
 
-template <typename T, typename TValue>
-class BinarySearchTree;
-
-template <typename T>
+template <typename T, typename Node>
 class BSTEnumerator : public IEnumerator<T> {
-    using Node = typename BinarySearchTree<T, void>::BSTNode;
-
 public:
     explicit BSTEnumerator(const Node* root) : root_(root) {}
 
@@ -55,3 +52,8 @@ private:
     DynamicArray<const Node*> stack_;
     bool started_ = false;
 };
+
+template <typename T, typename Node>
+std::unique_ptr<IEnumerator<T>> MakeInOrderEnumerator(const Node* root) {
+    return std::make_unique<BSTEnumerator<T, Node>>(root);
+}

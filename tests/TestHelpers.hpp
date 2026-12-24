@@ -26,7 +26,7 @@ struct LiveCounter {
 // Числа 0..n-1 по возрастанию
 inline DynamicArray<int> MakeSorted(int n) {
     DynamicArray<int> values;
-    values.Reserve(static_cast<std::size_t>(n));
+    values.Reserve(static_cast<unsigned long>(n));
     for (int i = 0; i < n; ++i)
         values.Append(i);
     return values;

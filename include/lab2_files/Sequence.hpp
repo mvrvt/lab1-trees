@@ -29,9 +29,9 @@ public:
 
     // ---------- Информация и доступ ----------
     // Get(index) объявлен в ICollection
-    std::size_t GetCount() const override { return GetLength(); }
+    unsigned long GetCount() const override { return GetLength(); }
 
-    virtual std::size_t GetLength() const = 0;
+    virtual unsigned long GetLength() const = 0;
     virtual const T&    GetFirst()  const = 0; // бросает EmptyCollection
     virtual const T&    GetLast()   const = 0; // бросает EmptyCollection
 
@@ -137,13 +137,13 @@ public:
     }
 
     // Все элементы, кроме первых count
-    Sequence<T>* Skip(std::size_t count) const {
+    Sequence<T>* Skip(unsigned long count) const {
         std::size_t from = (count < GetLength()) ? count : GetLength();
         return CopyRange(from, GetLength());
     }
 
     // Первые count элементов (или все, если их меньше)
-    Sequence<T>* Take(std::size_t count) const {
+    Sequence<T>* Take(unsigned long count) const {
         std::size_t to = (count < GetLength()) ? count : GetLength();
         return CopyRange(0, to);
     }

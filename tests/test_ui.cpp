@@ -71,7 +71,7 @@ TEST(Ui, DoubleMean) {
     const std::string prefix = "Reduce(среднее, ЛКП) = ";
     for (const auto& example : cases) {
         SCOPED_TRACE(example.tree);
-        ConsoleSession console(std::string("3\n\n") + example.tree + "\n16\n2\n\n0\n");
+        ConsoleSession console(std::string("3\n\n") + example.tree + "\n15\n2\n\n0\n");
         ui::RunTreeMenu<double>(Balancing::kAvl);
         const std::string output = console.GetOutput();
         const auto start = output.find(prefix);
@@ -84,7 +84,7 @@ TEST(Ui, DoubleMean) {
 }
 
 TEST(Ui, SumsDoubleValues) {
-    ConsoleSession console("3\n\n{2.5}({-1.25}()[])[{4.5}()[]]\n16\n1\n\n0\n");
+    ConsoleSession console("3\n\n{2.5}({-1.25}()[])[{4.5}()[]]\n15\n1\n\n0\n");
     ui::RunTreeMenu<double>(Balancing::kAvl);
     const std::string output = console.GetOutput();
     const std::string prefix = "Reduce(сумма, ЛКП) = ";
@@ -97,13 +97,13 @@ TEST(Ui, SumsDoubleValues) {
 }
 
 TEST(Ui, ReportsOverflowWhenSummingDoubles) {
-    ConsoleSession console("3\n\n{1.6e308}()[{1.7e308}()[]]\n16\n1\n\n0\n");
+    ConsoleSession console("3\n\n{1.6e308}()[{1.7e308}()[]]\n15\n1\n\n0\n");
     ui::RunTreeMenu<double>(Balancing::kAvl);
     EXPECT_NE(console.GetOutput().find("результат не помещается в double"), std::string::npos);
 }
 
 TEST(Ui, DoubleMeanOfEmptyTree) {
-    ConsoleSession console("16\n2\nЛКП\n0\n");
+    ConsoleSession console("15\n2\nЛКП\n0\n");
     ui::RunTreeMenu<double>(Balancing::kAvl);
     EXPECT_NE(console.GetOutput().find("Reduce(среднее, ЛКП) = нет элементов"), std::string::npos);
 }
@@ -111,15 +111,15 @@ TEST(Ui, DoubleMeanOfEmptyTree) {
 TEST(Ui, ComplexMenuSupportsInputTraversalAndFunctionalOperations) {
     ConsoleSession console(
         "3\n\n{(1,0)}({(0,1)}()[])[{(1,2)}()[]]\n"
-        "1\n(2,x)\n(2,1)\n6\n(1,2)\n8\n1\n"
-        "12\nЛКП\n13\ny\n(1,0)\n14\n3\nn\n15\n2\nn\n16\n1\nЛКП\n"
-        "17\n(Л){К}[П]\n4\n(2,1)\n6\n(2,1)\n22\n0\n");
+        "1\n(2,x)\n(2,1)\n6\n(1,2)\n7\n1\n"
+        "11\nЛКП\n12\n13\n3\nn\n14\n2\nn\n15\n1\nЛКП\n"
+        "16\n(Л){К}[П]\n4\n(2,1)\n6\n(2,1)\n21\n0\n");
     ui::RunTreeMenu<Complex>(Balancing::kAvl);
     const std::string output = console.GetOutput();
     for (const char* expected : {
              "(1,0)\n+-- L: (0,1)\n`-- R: (1,2)\n", "Прочитано элементов: 3", "Неверное значение", "Добавлен.",
-             "Найден: (1,2)", "Get(1) = (1,0)", "Прошивка ЛКП.",
-             "(1,0), (1,2), (2,1)", "По возрастанию: (-2,1), (-1,0), (-1,2), (0,1)",
+             "Найден: (1,2)", "Get(1) = (1,0)", "Прошивка ЛКП.\n(0,1), (1,0), (1,2), (2,1)\n",
+             "По возрастанию: (-2,1), (-1,0), (-1,2), (0,1)",
              "По возрастанию: (0,1), (1,2), (2,1)", "Reduce(сумма, ЛКП) = (4,4)",
              "((){(0,1)}[]){(1,0)}[(){(1,2)}[(){(2,1)}[]]]", "Удалён.", "Не найден.",
              "Дерево корректно"}) {
@@ -131,14 +131,14 @@ TEST(Ui, ReportsOverflowWhenSummingComplexValues) {
     for (const char* tree : {"{(1.6e308,0)}()[{(1.7e308,0)}()[]]",
                              "{(0,1.6e308)}()[{(0,1.7e308)}()[]]"}) {
         SCOPED_TRACE(tree);
-        ConsoleSession console(std::string("3\n\n") + tree + "\n16\n1\nЛКП\n0\n");
+        ConsoleSession console(std::string("3\n\n") + tree + "\n15\n1\nЛКП\n0\n");
         ui::RunTreeMenu<Complex>(Balancing::kNone);
         EXPECT_NE(console.GetOutput().find("результат не помещается в double"), std::string::npos);
     }
 }
 
 TEST(Ui, StructurePrintingLimits) {
-    ConsoleSession console("2\n2\n64\n1\n65\n10\nn\n10\ny\n5\n2\n2\n2001\n10\n0\n");
+    ConsoleSession console("2\n2\n64\n1\n65\n9\nn\n9\ny\n5\n2\n2\n2001\n9\n0\n");
     ui::RunTreeMenu<int>(Balancing::kAvl);
     const std::string output = console.GetOutput();
 

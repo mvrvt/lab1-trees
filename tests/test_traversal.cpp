@@ -26,7 +26,7 @@ BinarySearchTree<int> MakeSampleTree() {
 }
 
 // Массив совпадает с ожидаемым поэлементно
-bool ArrayEquals(const DynamicArray<int>& actual, const int* expected, std::size_t count) {
+bool ArrayEquals(const DynamicArray<int>& actual, const int* expected, unsigned long count) {
     if (actual.GetCount() != count)
         return false;
     for (std::size_t i = 0; i < count; ++i) {
@@ -99,7 +99,7 @@ TEST(Traversal, DeepTreeTraversal) {
     for (int i = 0; i < n; ++i)
         tree.Insert(i);
     DynamicArray<int> post_order = tree.ToArray(TraversalOrder::kLRN);
-    EXPECT_EQ(post_order.GetCount(), static_cast<std::size_t>(n));
+    EXPECT_EQ(post_order.GetCount(), static_cast<unsigned long>(n));
     EXPECT_EQ(post_order[0], n - 1); // в ЛПК первым идёт самый глубокий узел
     EXPECT_EQ(post_order[static_cast<std::size_t>(n - 1)], 0); // последним - корень
 }

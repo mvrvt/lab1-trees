@@ -23,7 +23,7 @@ BinarySearchTree<int> MakeSampleTree(Balancing balancing = Balancing::kAvl) {
 }
 
 template <class T>
-bool ArrayEquals(const DynamicArray<T>& actual, const T* expected, std::size_t count) {
+bool ArrayEquals(const DynamicArray<T>& actual, const T* expected, unsigned long count) {
     if (actual.GetCount() != count)
         return false;
     for (std::size_t i = 0; i < count; ++i) {
@@ -135,8 +135,8 @@ TEST(Functional, MapLargeTree) {
     BinarySearchTree<int> negated = tree.Map([](const int& x) { return -x; });
     EXPECT_TRUE(negated.IsValid());
     EXPECT_EQ(negated.GetCount(), 3000);
-    EXPECT_EQ(negated.GetMin(), -2999);
-    EXPECT_EQ(negated.GetMax(), 0);
+    EXPECT_EQ(negated.Get(0), -2999);
+    EXPECT_EQ(negated.Get(negated.GetCount() - 1), 0);
 }
 
 // ---------- Where ----------
@@ -193,7 +193,7 @@ TEST(Functional, ReduceSumAndMax) {
     int sum = tree.Reduce([](const int& x, int accumulated) { return accumulated + x; }, 0);
     EXPECT_EQ(sum, 37);
 
-    int maximum = tree.Reduce([](const int& x, int best) { return x > best ? x : best; }, tree.GetMin());
+    int maximum = tree.Reduce([](const int& x, int best) { return x > best ? x : best; }, tree.Get(0));
     EXPECT_EQ(maximum, 9);
 }
 

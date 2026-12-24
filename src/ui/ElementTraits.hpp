@@ -53,10 +53,10 @@ struct ReduceEntry {
 template <class Entry>
 struct EntryList {
     const Entry* data;
-    std::size_t count;
+    unsigned long count;
 };
 
-template <class Entry, std::size_t N>
+template <class Entry, unsigned long N>
 EntryList<Entry> MakeList(const Entry (&entries)[N]) {
     return {entries, N};
 }
@@ -98,8 +98,7 @@ T ParseOrExplain(const std::string& text, const char* expected) {
 // Количество элементов - работает для любого типа
 template <class T>
 std::string ReduceCount(const BinarySearchTree<T>& tree, TraversalOrder order) {
-    std::size_t count = tree.Reduce([](const T&, std::size_t acc) { return acc + 1; },
-                                    std::size_t{0}, order);
+    unsigned long count = tree.Reduce([](const T&, unsigned long acc) { return acc + 1; }, 0UL, order);
     return std::to_string(count);
 }
 
@@ -134,13 +133,13 @@ struct ElementTraits<int> {
     static int ParseKey(const std::string& text) { return Parse(text); }
 
     // Диапазон в 10 раз больше n - повторов мало, и n разных чисел точно найдутся
-    static int Random(std::mt19937& rng, std::size_t n) {
+    static int Random(std::mt19937& rng, unsigned long n) {
         long long upper = std::min<long long>(10LL * static_cast<long long>(n) + 100,
                                               std::numeric_limits<int>::max());
         std::uniform_int_distribution<long long> dist(1, upper);
         return static_cast<int>(dist(rng));
     }
-    static int Sequential(std::size_t i) { return ToIntChecked(static_cast<long long>(i) + 1); }
+    static int Sequential(unsigned long i) { return ToIntChecked(static_cast<long long>(i) + 1); }
 
     static EntryList<MapEntry<int>> Maps() {
         static const MapEntry<int> entries[] = {
@@ -201,12 +200,12 @@ struct ElementTraits<double> {
     static double ParseKey(const std::string& text) { return Parse(text); }
 
     // Два знака после запятой, диапазон растёт вместе с n
-    static double Random(std::mt19937& rng, std::size_t n) {
+    static double Random(std::mt19937& rng, unsigned long n) {
         std::uniform_int_distribution<long long> dist(-500LL * static_cast<long long>(n) - 1000,
                                                       500LL * static_cast<long long>(n) + 1000);
         return static_cast<double>(dist(rng)) / 100.0;
     }
-    static double Sequential(std::size_t i) { return (static_cast<double>(i) + 1.0) / 2.0; }
+    static double Sequential(unsigned long i) { return (static_cast<double>(i) + 1.0) / 2.0; }
 
     static EntryList<MapEntry<double>> Maps() {
         static const MapEntry<double> entries[] = {
@@ -270,12 +269,12 @@ struct ElementTraits<Complex> {
     }
     static Complex ParseKey(const std::string& text) { return Parse(text); }
 
-    static Complex Random(std::mt19937& rng, std::size_t n) {
+    static Complex Random(std::mt19937& rng, unsigned long n) {
         const double real = ElementTraits<double>::Random(rng, n);
         const double imaginary = ElementTraits<double>::Random(rng, n);
         return Complex(real, imaginary);
     }
-    static Complex Sequential(std::size_t i) {
+    static Complex Sequential(unsigned long i) {
         return Complex(ElementTraits<double>::Sequential(i), 0);
     }
 
@@ -323,7 +322,7 @@ struct ElementTraits<Complex> {
 
 // =============================== std::string ===============================
 // Длина первого символа UTF-8 по его первому байту (кириллица - 2 байта)
-inline std::size_t Utf8CharLength(unsigned char lead) {
+inline unsigned long Utf8CharLength(unsigned char lead) {
     if (lead < 0x80) return 1;
     if ((lead >> 5) == 0x6) return 2;
     if ((lead >> 4) == 0xE) return 3;
@@ -341,7 +340,7 @@ struct ElementTraits<std::string> {
     static std::string Parse(const std::string& text) { return text; }
     static std::string ParseKey(const std::string& text) { return text; }
 
-    static std::string Random(std::mt19937& rng, std::size_t) {
+    static std::string Random(std::mt19937& rng, unsigned long) {
         std::uniform_int_distribution<int> length(3, 8);
         std::uniform_int_distribution<int> letter('a', 'z');
         std::string word(static_cast<std::size_t>(length(rng)), ' ');
@@ -350,7 +349,7 @@ struct ElementTraits<std::string> {
         return word;
     }
     // "s00000001", "s00000002", ... - строки идут по возрастанию, как и числа
-    static std::string Sequential(std::size_t i) {
+    static std::string Sequential(unsigned long i) {
         std::string digits = std::to_string(i + 1);
         return "s" + std::string(digits.size() < 8 ? 8 - digits.size() : 0, '0') + digits;
     }
@@ -436,11 +435,11 @@ struct PersonTraitsBase {
         return P(id, last_name, first_name, ElementTraits<P>::kTypicalBirthYear + extra(rng),
                  ElementTraits<P>::Extras()[extra(rng)]);
     }
-    static P Random(std::mt19937& rng, std::size_t n) {
+    static P Random(std::mt19937& rng, unsigned long n) {
         std::uniform_int_distribution<long long> id(1, 10LL * static_cast<long long>(n) + 100);
         return Make(ToIntChecked(id(rng)), rng);
     }
-    static P Sequential(std::size_t i) {
+    static P Sequential(unsigned long i) {
         static std::mt19937 rng(2024); // имена случайные, id - по порядку
         return Make(ToIntChecked(static_cast<long long>(i) + 1), rng);
     }

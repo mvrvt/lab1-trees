@@ -44,9 +44,6 @@ TEST(ComplexType, BstAndAvlOperations) {
         EXPECT_FALSE(tree.Insert(Complex(1, 0)));
         ASSERT_EQ(tree.GetCount(), 5U);
         EXPECT_TRUE(tree.IsValid());
-        EXPECT_EQ(tree.GetMin(), sorted[0]);
-        EXPECT_EQ(tree.GetMax(), sorted[4]);
-
         std::size_t index = 0;
         for (const auto& key : tree) {
             ASSERT_LT(index, 5U);

@@ -233,7 +233,7 @@ TEST(StringIo, DeepString) {
         stick.Insert(value);
     std::string text = stick.ToFormattedString();
     BinarySearchTree<int> read = BinarySearchTree<int>::FromString(text, Balancing::kNone);
-    EXPECT_EQ(read.GetHeight(), static_cast<std::size_t>(n));
+    EXPECT_EQ(read.GetHeight(), static_cast<unsigned long>(n));
     EXPECT_EQ(read.ToFormattedString(), text);
 }
 
@@ -291,8 +291,8 @@ TEST(StringIo, DeepCustomStringIsLoadedWithoutRecursiveInsert) {
     text.append(static_cast<std::size_t>(count), ']');
 
     auto tree = Tree::FromString(text, "(Л){К}[П]", Balancing::kNone);
-    EXPECT_EQ(tree.GetHeight(), static_cast<std::size_t>(count));
-    EXPECT_EQ(tree.GetCount(), static_cast<std::size_t>(count));
+    EXPECT_EQ(tree.GetHeight(), static_cast<unsigned long>(count));
+    EXPECT_EQ(tree.GetCount(), static_cast<unsigned long>(count));
     EXPECT_EQ(tree.Get(static_cast<std::size_t>(count - 1)), count - 1);
     EXPECT_EQ(tree.ToFormattedString("(Л){К}[П]"), text);
     EXPECT_TRUE(tree.IsValid());
@@ -301,18 +301,18 @@ TEST(StringIo, DeepCustomStringIsLoadedWithoutRecursiveInsert) {
     EXPECT_TRUE(copy.Insert(count));
     ASSERT_TRUE(copy.Remove(count - 1));
     EXPECT_TRUE(copy.IsValid());
-    EXPECT_EQ(copy.GetMax(), count);
-    EXPECT_EQ(tree.GetMax(), count - 1);
+    EXPECT_EQ(copy.Get(copy.GetCount() - 1), count);
+    EXPECT_EQ(tree.Get(tree.GetCount() - 1), count - 1);
 
     tree.Thread(TraversalOrder::kLNR);
     Tree threaded_copy(tree);
     ASSERT_TRUE(threaded_copy.IsThreaded());
-    std::size_t visited = 0;
+    unsigned long visited = 0;
     threaded_copy.TraverseThreaded([&visited](int value) {
-        EXPECT_EQ(static_cast<std::size_t>(value), visited);
+        EXPECT_EQ(static_cast<unsigned long>(value), visited);
         ++visited;
     });
-    EXPECT_EQ(visited, static_cast<std::size_t>(count));
+    EXPECT_EQ(visited, static_cast<unsigned long>(count));
 }
 
 TEST(StringIo, RemoveRootWithDeepSuccessor) {
@@ -333,5 +333,5 @@ TEST(StringIo, RemoveRootWithDeepSuccessor) {
     EXPECT_FALSE(tree.Contains(0));
     EXPECT_TRUE(tree.Contains(3));
     EXPECT_EQ(tree.Get(1), 2);
-    EXPECT_EQ(tree.GetCount(), static_cast<std::size_t>(depth + 2));
+    EXPECT_EQ(tree.GetCount(), static_cast<unsigned long>(depth + 2));
 }

@@ -52,16 +52,17 @@ std::string BinarySearchTree<T, void>::ToFormattedString(const std::string& form
 
 // Читает в формате "{К}(Л)[П]".
 template <typename T>
-BinarySearchTree<T> BinarySearchTree<T, void>::FromString(const std::string& text, Balancing balancing) {
-    return FromString(text, kDefaultTreeFormat, balancing);
+BinarySearchTree<T> BinarySearchTree<T, void>::FromString(
+    const std::string& text, Balancing balancing, EnumeratorFactory factory) {
+    return FromString(text, kDefaultTreeFormat, balancing, std::move(factory));
 }
 
 template <typename T>
-BinarySearchTree<T> BinarySearchTree<T, void>::FromString(const std::string& text, const std::string& format,
-                                                         Balancing balancing) {
+BinarySearchTree<T> BinarySearchTree<T, void>::FromString(
+    const std::string& text, const std::string& format, Balancing balancing, EnumeratorFactory factory) {
     const TreeFormat parsed_format = ParseTreeFormat(format);
     const auto nodes = FormattedTreeParser<T>(text, parsed_format).Parse();
-    BinarySearchTree<T> tree(balancing);
+    BinarySearchTree<T> tree(balancing, std::move(factory));
     if (nodes.IsEmpty())
         return tree;
 

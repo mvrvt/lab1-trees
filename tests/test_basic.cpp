@@ -48,8 +48,7 @@ TEST(Basic, EmptyTree) {
     EXPECT_FALSE(tree.Contains(42));
     EXPECT_FALSE(tree.Remove(42));
     EXPECT_TRUE(tree.IsValid());
-    EXPECT_THROW(tree.GetMin(), EmptyCollection);
-    EXPECT_THROW(tree.GetMax(), EmptyCollection);
+    EXPECT_THROW(tree.Get(0), IndexOutOfRange);
     EXPECT_THROW(tree.Find(42), ElementNotFound);
 }
 
@@ -66,8 +65,8 @@ TEST(Basic, InsertAndContains) {
     for (int value : absent)
         EXPECT_FALSE(tree.Contains(value));
 
-    EXPECT_EQ(tree.GetMin(), 1);
-    EXPECT_EQ(tree.GetMax(), 9);
+    EXPECT_EQ(tree.Get(0), 1);
+    EXPECT_EQ(tree.Get(tree.GetCount() - 1), 9);
 }
 
 TEST(Basic, InsertDuplicate) {
@@ -97,7 +96,7 @@ TEST(Basic, RemoveLeaf) {
     EXPECT_TRUE(tree.Remove(1));
     EXPECT_FALSE(tree.Contains(1));
     EXPECT_EQ(tree.GetCount(), 6);
-    EXPECT_EQ(tree.GetMin(), 3);
+    EXPECT_EQ(tree.Get(0), 3);
     EXPECT_TRUE(tree.IsValid());
 }
 
@@ -148,10 +147,10 @@ TEST(Basic, ManyInsertsAndRemoves) {
     BinarySearchTree<int> tree;
     for (int value : values)
         EXPECT_TRUE(tree.Insert(value));
-    EXPECT_EQ(tree.GetCount(), static_cast<std::size_t>(n));
+    EXPECT_EQ(tree.GetCount(), static_cast<unsigned long>(n));
     EXPECT_TRUE(tree.IsValid());
-    EXPECT_EQ(tree.GetMin(), 0);
-    EXPECT_EQ(tree.GetMax(), n - 1);
+    EXPECT_EQ(tree.Get(0), 0);
+    EXPECT_EQ(tree.Get(tree.GetCount() - 1), n - 1);
 
     // Удаляем чётные (в перемешанном порядке) и проверяем, что осталось ровно нужное
     for (int value : values) {
@@ -159,7 +158,7 @@ TEST(Basic, ManyInsertsAndRemoves) {
             EXPECT_TRUE(tree.Remove(value));
         }
     }
-    EXPECT_EQ(tree.GetCount(), static_cast<std::size_t>(n / 2));
+    EXPECT_EQ(tree.GetCount(), static_cast<unsigned long>(n / 2));
     EXPECT_TRUE(tree.IsValid());
     for (int i = 0; i < n; ++i)
         EXPECT_EQ(tree.Contains(i), (i % 2 != 0));
@@ -172,7 +171,7 @@ TEST(Basic, DegenerateTree) {
     BinarySearchTree<int> tree(Balancing::kNone);
     for (int i = 0; i < n; ++i)
         tree.Insert(i);
-    EXPECT_EQ(tree.GetHeight(), static_cast<std::size_t>(n));
+    EXPECT_EQ(tree.GetHeight(), static_cast<unsigned long>(n));
     EXPECT_TRUE(tree.IsValid());
     tree.Clear(); // не должно быть переполнения стека
     EXPECT_TRUE(tree.IsEmpty());
@@ -227,8 +226,8 @@ TEST(Basic, Strings) {
     tree.Insert("plum");
     tree.Insert("banana");
     EXPECT_EQ(tree.GetCount(), 4);
-    EXPECT_EQ(tree.GetMin(), "apple");
-    EXPECT_EQ(tree.GetMax(), "plum");
+    EXPECT_EQ(tree.Get(0), "apple");
+    EXPECT_EQ(tree.Get(tree.GetCount() - 1), "plum");
     EXPECT_TRUE(tree.Remove("pear"));
     EXPECT_TRUE(tree.IsValid());
 }

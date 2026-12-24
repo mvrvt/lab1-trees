@@ -11,7 +11,7 @@
 class NamedFunction {
 public:
     using Pointer = int (*)(int);
-    static constexpr std::size_t kCount = 5;
+    static constexpr unsigned long kCount = 5;
 
     NamedFunction() : name_("inc1"), function_(&Inc1) {}
 

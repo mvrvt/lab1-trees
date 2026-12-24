@@ -101,7 +101,6 @@ TEST(Threading, NotThreadedThrows) {
     BinarySearchTree<int> tree = MakeSampleTree();
     EXPECT_FALSE(tree.IsThreaded());
     EXPECT_THROW(tree.TraverseThreaded([](const int&) {}), TreeNotThreaded);
-    EXPECT_THROW(tree.TraverseThreadedFrom(5, [](const int&) {}), TreeNotThreaded);
     EXPECT_THROW(tree.GetThreadOrder(), TreeNotThreaded);
 }
 
@@ -146,20 +145,6 @@ TEST(Threading, RethreadInOtherOrder) {
     tree.Thread(TraversalOrder::kRLN);
     EXPECT_EQ(tree.GetThreadOrder(), TraversalOrder::kRLN);
     EXPECT_TRUE(ArraysEqual(ThreadedToArray(tree), tree.ToArray(TraversalOrder::kRLN)));
-}
-
-// Обход с середины цепочки
-TEST(Threading, TraverseFromElement) {
-    BinarySearchTree<int> tree = MakeSampleTree();
-    tree.Thread(TraversalOrder::kLNR);
-    DynamicArray<int> result;
-    tree.TraverseThreadedFrom(4, [&result](const int& value) { result.Append(value); });
-    const int expected[] = {4, 5, 7, 8, 9};
-    EXPECT_EQ(result.GetCount(), 5);
-    for (std::size_t i = 0; i < result.GetCount() && i < 5; ++i)
-        EXPECT_EQ(result[i], expected[i]);
-
-    EXPECT_THROW(tree.TraverseThreadedFrom(6, [](const int&) {}), ElementNotFound);
 }
 
 // Копия прошитого дерева прошита в том же порядке, но своими узлами
@@ -208,16 +193,16 @@ TEST(Threading, ThreadDeepTree) {
     DynamicArray<int> values = MakeSorted(n);
     for (int value : values)
         tree.Insert(value);
-    EXPECT_EQ(tree.GetHeight(), static_cast<std::size_t>(n));
+    EXPECT_EQ(tree.GetHeight(), static_cast<unsigned long>(n));
 
     tree.Thread(TraversalOrder::kLRN);
-    std::size_t count = 0;
+    unsigned long count = 0;
     int last = -1;
     tree.TraverseThreaded([&count, &last](const int& value) {
         ++count;
         last = value;
     });
-    EXPECT_EQ(count, static_cast<std::size_t>(n));
+    EXPECT_EQ(count, static_cast<unsigned long>(n));
     EXPECT_EQ(last, 0); // ЛПК: корень (0) - последним
 }
 
@@ -260,9 +245,10 @@ TEST(Threading, LinksReuseOnlyEmptyChildSlots) {
             EXPECT_EQ(node->GetRightThread(), node->GetRight() ? nullptr : (right_first ? previous : next));
         }
 
-        EXPECT_EQ(tree.GetMin(), 1);
-        EXPECT_EQ(tree.GetMax(), 10);
         const auto sorted = tree.ToArray();
+        ASSERT_FALSE(sorted.IsEmpty());
+        EXPECT_EQ(sorted.GetFirst(), 1);
+        EXPECT_EQ(sorted.GetLast(), 10);
         std::size_t index = 0;
         for (int value : tree) {
             EXPECT_EQ(value, sorted[index]);
@@ -274,7 +260,7 @@ TEST(Threading, LinksReuseOnlyEmptyChildSlots) {
     }
 }
 
-TEST(Threading, AllOrdersFromEveryNodeInBothModes) {
+TEST(Threading, AllOrdersInBothBalancingModes) {
     for (Balancing mode : {Balancing::kNone, Balancing::kAvl}) {
         Tree tree(mode);
         for (int value : MakeShuffled(30, 5))
@@ -284,14 +270,7 @@ TEST(Threading, AllOrdersFromEveryNodeInBothModes) {
             SCOPED_TRACE(ToString(order));
             const auto expected = tree.ToArray(order);
             tree.Thread(order);
-            for (std::size_t start = 0; start < expected.GetCount(); ++start) {
-                std::size_t index = start;
-                tree.TraverseThreadedFrom(expected[start], [&](int value) {
-                    ASSERT_LT(index, expected.GetCount());
-                    EXPECT_EQ(value, expected[index++]);
-                });
-                EXPECT_EQ(index, expected.GetCount());
-            }
+            EXPECT_TRUE(ArraysEqual(ThreadedToArray(tree), expected));
         }
     }
 }

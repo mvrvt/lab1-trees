@@ -28,7 +28,7 @@ private:
 public:
     explicit BinarySearchTree(Balancing balancing = Balancing::kAvl) : tree_(balancing) {}
 
-    std::size_t GetCount() const { return tree_.GetCount(); }
+    unsigned long GetCount() const { return tree_.GetCount(); }
 
     bool ContainsKey(const TKey& key) const { return tree_.Contains(Entry(key)); }
 

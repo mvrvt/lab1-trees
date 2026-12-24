@@ -20,14 +20,14 @@
 
 namespace ui {
 
-constexpr std::size_t kStructurePrintLimit = 64;   // печать структуры после изменений
-constexpr std::size_t kStructureForceLimit = 2000; // печать структуры по запросу
-constexpr std::size_t kValuesPrintLimit = 100;     // сколько значений обхода показывать
-constexpr std::size_t kTextPrintLimit = 4000;      // сколько байт строки-дерева показывать
-constexpr std::size_t kMaxAutoFill = 10'000'000;
+constexpr unsigned long kStructurePrintLimit = 64;   // печать структуры после изменений
+constexpr unsigned long kStructureForceLimit = 2000; // печать структуры по запросу
+constexpr unsigned long kValuesPrintLimit = 100;     // сколько значений обхода показывать
+constexpr unsigned long kTextPrintLimit = 4000;      // сколько байт строки-дерева показывать
+constexpr unsigned long kMaxAutoFill = 10'000'000;
 // Построение BST из монотонного ввода занимает O(n^2).
 // Ограничиваем такую автогенерацию, чтобы меню оставалось отзывчивым.
-constexpr std::size_t kMaxDegenerateFill = 5000;
+constexpr unsigned long kMaxDegenerateFill = 5000;
 
 inline const char* BalancingName(Balancing balancing) {
     return balancing == Balancing::kAvl ? "AVL" : "без балансировки";
@@ -65,7 +65,7 @@ private:
         void (TreeMenu::*action)();
     };
 
-    static constexpr std::size_t kItemCount = 22;
+    static constexpr unsigned long kItemCount = 21;
 
     static const Item* Items() {
         static const Item items[kItemCount] = {
@@ -75,13 +75,12 @@ private:
             {nullptr, "Удалить элемент", &TreeMenu::RemoveOne},
             {nullptr, "Очистить дерево", &TreeMenu::ClearTree},
             {"Поиск", "Найти элемент", &TreeMenu::FindOne},
-            {nullptr, "Минимум и максимум", &TreeMenu::ShowMinMax},
             {nullptr, "Элемент по номеру в порядке возрастания: Get(i)", &TreeMenu::GetByIndex},
             {nullptr, "Номер элемента: IndexOf(x)", &TreeMenu::IndexOf},
             {"Обход и печать", "Показать структуру дерева", &TreeMenu::ShowStructure},
             {nullptr, "Обход в заданном порядке (КЛП, ЛКП, ПКЛ, ... или NLR, LNR, ...)", &TreeMenu::TraverseInOrder},
             {nullptr, "Прошить дерево по выбранному обходу", &TreeMenu::ThreadTree},
-            {nullptr, "Обход по прошивке (весь или с заданного элемента)", &TreeMenu::TraverseThreaded},
+            {nullptr, "Обход по прошивке", &TreeMenu::TraverseThreaded},
             {"Map, Where, Reduce", "Map - применить функцию к каждому элементу", &TreeMenu::DoMap},
             {nullptr, "Where - оставить элементы по условию", &TreeMenu::DoWhere},
             {nullptr, "Reduce - свернуть дерево в одно значение", &TreeMenu::DoReduce},
@@ -120,7 +119,7 @@ private:
             tree.PrintStructure(std::cout);
         } else {
             std::cout << "(дерево большое: " << tree.GetCount() << " элементов, высота " << tree.GetHeight()
-                      << "; структура - пункт 10)\n";
+                      << "; структура - пункт 9)\n";
         }
     }
 
@@ -140,7 +139,7 @@ private:
         }
 
     private:
-        std::size_t printed_ = 0;
+        unsigned long printed_ = 0;
     };
 
     static void PrintValues(const Tree& tree, TraversalOrder order) {
@@ -236,7 +235,7 @@ private:
     void FillAuto() {
         std::cout << "Как заполнять:\n  1. Случайные значения\n  2. По возрастанию\n  3. По убыванию\n";
         int mode = static_cast<int>(AskInteger("> ", 1, 3));
-        std::size_t max_count = kMaxAutoFill;
+        unsigned long max_count = kMaxAutoFill;
         if constexpr (std::is_same_v<T, NamedFunction>) {
             max_count = NamedFunction::kCount - tree_.GetCount();
             if (max_count == 0) {
@@ -246,8 +245,9 @@ private:
         } else if (mode != 1 && tree_.GetBalancing() == Balancing::kNone) {
             // Худший случай: новая "палка" растёт от самого глубокого листа,
             // поэтому итоговая высота может стать height + N
-            std::size_t height = tree_.GetHeight();
-            max_count = height < kMaxDegenerateFill ? kMaxDegenerateFill - height : 0;
+            const unsigned long height = tree_.GetHeight();
+            max_count = height < kMaxDegenerateFill
+                ? kMaxDegenerateFill - height : 0;
             std::cout << "Без балансировки отсортированный вход превращает дерево в \"палку\":\n"
                          "построение требует квадратичного времени. Высота после автозаполнения\n"
                          "не должна превысить "
@@ -257,12 +257,12 @@ private:
                 return;
             }
         }
-        std::size_t n = AskCount("Сколько элементов (до " + std::to_string(max_count) + "): ", max_count);
+        unsigned long n = AskCount("Сколько элементов (до " + std::to_string(max_count) + "): ", max_count);
 
         auto start = std::chrono::steady_clock::now();
-        std::size_t added = 0;
+        unsigned long added = 0;
         if constexpr (std::is_same_v<T, NamedFunction>) {
-            constexpr std::size_t count = NamedFunction::kCount;
+            constexpr unsigned long count = NamedFunction::kCount;
             std::size_t indices[count];
 
             for (std::size_t i = 0; i < count; ++i)
@@ -279,12 +279,13 @@ private:
             // Повторы не вставляются, поэтому пробуем, пока не добавится n новых.
             // Диапазон случайных значений в ~10 раз больше n, так что попыток немного;
             // ограничение попыток - защита от вечного цикла.
-            for (std::size_t attempts = 0; added < n && attempts < 20 * n + 100; ++attempts) {
+            const unsigned long max_attempts = 20UL * n + 100UL;
+            for (unsigned long attempts = 0; added < n && attempts < max_attempts; ++attempts) {
                 if (tree_.Insert(Traits::Random(rng_, n)))
                     ++added;
             }
         } else {
-            for (std::size_t i = 0; i < n; ++i) {
+            for (unsigned long i = 0; i < n; ++i) {
                 if (tree_.Insert(Traits::Sequential(mode == 2 ? i : n - 1 - i)))
                     ++added;
             }
@@ -337,14 +338,6 @@ private:
     }
 }
 
-    void ShowMinMax() {
-        if (tree_.IsEmpty()) {
-            std::cout << "Дерево пустое.\n";
-            return;
-        }
-        std::cout << "Минимум:  " << tree_.GetMin() << "\nМаксимум: " << tree_.GetMax() << "\n";
-    }
-
     void GetByIndex() {
         if (tree_.IsEmpty()) {
             std::cout << "Дерево пустое.\n";
@@ -367,7 +360,7 @@ private:
     // ---------- Обход и печать ----------
 
     void ShowStructure() {
-        const std::size_t count = tree_.GetCount();
+        const unsigned long count = tree_.GetCount();
         if (count > kStructureForceLimit) {
             std::cout << "Дерево слишком большое для печати (" << count << " элементов, предел "
                       << kStructureForceLimit << ").\n";
@@ -399,18 +392,12 @@ private:
 
     void TraverseThreaded() {
         if (!tree_.IsThreaded()) {
-            std::cout << "Дерево не прошито (или изменилось после прошивки). Сначала пункт 12.\n";
+            std::cout << "Дерево не прошито (или изменилось после прошивки). Сначала пункт 11.\n";
             return;
         }
         LimitedPrinter printer;
-        auto print = [&printer](const T& value) { printer(value); };
         std::cout << "Прошивка " << ToString(tree_.GetThreadOrder()) << ".\n";
-        if (AskYesNo("Начать с заданного элемента?")) {
-            T key = AskKey("С какого элемента");
-            tree_.TraverseThreadedFrom(key, print);
-        } else {
-            tree_.TraverseThreaded(print);
-        }
+        tree_.TraverseThreaded([&printer](const T& value) { printer(value); });
         printer.Finish();
     }
 
@@ -479,7 +466,7 @@ private:
 
     void MergeWith() {
         Tree other = AskTree("Второе дерево", tree_.GetBalancing());
-        std::size_t added = tree_.Merge(other);
+        unsigned long added = tree_.Merge(other);
         std::cout << "Добавлено новых элементов: " << added << ".\n";
         PrintTree(tree_);
     }

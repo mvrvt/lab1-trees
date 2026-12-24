@@ -68,7 +68,7 @@ TEST(Avl, SortedInput) {
 
     EXPECT_EQ(avl_up.GetHeight(), 10);
     EXPECT_EQ(avl_down.GetHeight(), 10);
-    EXPECT_EQ(plain_up.GetHeight(), static_cast<std::size_t>(n));
+    EXPECT_EQ(plain_up.GetHeight(), static_cast<unsigned long>(n));
     EXPECT_TRUE(avl_up.IsValid());
     EXPECT_TRUE(avl_down.IsValid());
     EXPECT_TRUE(plain_up.IsValid());
@@ -78,7 +78,7 @@ TEST(Avl, HeightBoundOnRandomInput) {
     const int sizes[] = {1, 2, 10, 100, 1000, 10000};
     for (int n : sizes) {
         BinarySearchTree<int> tree = BuildTree(MakeShuffled(n), Balancing::kAvl);
-        EXPECT_EQ(tree.GetCount(), static_cast<std::size_t>(n));
+        EXPECT_EQ(tree.GetCount(), static_cast<unsigned long>(n));
         EXPECT_TRUE(HeightWithinAvlBound(tree));
         EXPECT_TRUE(tree.IsValid());
     }
@@ -108,10 +108,10 @@ TEST(Avl, RemoveRebalances) {
     BinarySearchTree<int> tree = BuildTree(MakeSorted(n), Balancing::kAvl);
     for (int value = 0; value < n / 2; ++value) // убираем всю левую половину
         EXPECT_TRUE(tree.Remove(value));
-    EXPECT_EQ(tree.GetCount(), static_cast<std::size_t>(n - n / 2));
+    EXPECT_EQ(tree.GetCount(), static_cast<unsigned long>(n - n / 2));
     EXPECT_TRUE(tree.IsValid()); // включает проверку баланса каждого узла
     EXPECT_TRUE(HeightWithinAvlBound(tree));
-    EXPECT_EQ(tree.GetMin(), n / 2);
+    EXPECT_EQ(tree.Get(0), n / 2);
 }
 
 // В обычном дереве высоты в узлах тоже должны быть правильными

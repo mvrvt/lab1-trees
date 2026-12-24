@@ -44,7 +44,7 @@ inline std::string AskNonEmptyLine(const std::string& prompt) {
 }
 
 // Целое число в диапазоне [min, max]. Читаем как long long: если читать сразу
-// std::size_t, то "-1" молча превратилось бы в огромное положительное число.
+// беззнаковый тип, то "-1" могло бы превратиться в большое положительное число.
 inline long long AskInteger(const std::string& prompt, long long min, long long max) {
     while (true) {
         std::string line = AskLine(prompt);
@@ -59,8 +59,8 @@ inline long long AskInteger(const std::string& prompt, long long min, long long 
     }
 }
 
-inline std::size_t AskCount(const std::string& prompt, std::size_t max) {
-    return static_cast<std::size_t>(AskInteger(prompt, 0, static_cast<long long>(max)));
+inline unsigned long AskCount(const std::string& prompt, unsigned long max) {
+    return static_cast<unsigned long>(AskInteger(prompt, 0, static_cast<long long>(max)));
 }
 
 // Пункт меню 0..max

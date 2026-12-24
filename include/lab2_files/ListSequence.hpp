@@ -15,7 +15,7 @@ public:
     ListSequence() = default;
 
     // Копия count элементов обычного массива items
-    ListSequence(const T* items, std::size_t count) : items_(items, count) {}
+    ListSequence(const T* items, unsigned long count) : items_(items, count) {}
 
     // Копия связного списка
     explicit ListSequence(const LinkedList<T>& list) : items_(list) {}
@@ -30,7 +30,7 @@ public:
     // items_ хранится по значению, а LinkedList сам умеет копироваться и удаляться.
 
     const T& Get(std::size_t index) const override { return items_.Get(index); }
-    std::size_t GetLength() const override { return items_.GetCount(); }
+    unsigned long GetLength() const override { return items_.GetCount(); }
     const T& GetFirst() const override { return items_.GetFirst(); }
     const T& GetLast() const override { return items_.GetLast(); }
 
@@ -56,7 +56,7 @@ template <class T>
 class MutableListSequence : public ListSequence<T> {
 public:
     MutableListSequence() = default;
-    MutableListSequence(const T* items, std::size_t count) : ListSequence<T>(items, count) {}
+    MutableListSequence(const T* items, unsigned long count) : ListSequence<T>(items, count) {}
     explicit MutableListSequence(const LinkedList<T>& list) : ListSequence<T>(list) {}
     explicit MutableListSequence(const Sequence<T>& other) : ListSequence<T>(other) {}
 
@@ -83,7 +83,7 @@ template <class T>
 class ImmutableListSequence : public ListSequence<T> {
 public:
     ImmutableListSequence() = default;
-    ImmutableListSequence(const T* items, std::size_t count) : ListSequence<T>(items, count) {}
+    ImmutableListSequence(const T* items, unsigned long count) : ListSequence<T>(items, count) {}
     explicit ImmutableListSequence(const LinkedList<T>& list) : ListSequence<T>(list) {}
     explicit ImmutableListSequence(const Sequence<T>& other) : ListSequence<T>(other) {}
 

@@ -14,7 +14,7 @@ public:
     ArraySequence() = default;
 
     // Копия count элементов обычного массива items
-    ArraySequence(const T* items, std::size_t count) : items_(items, count) {}
+    ArraySequence(const T* items, unsigned long count) : items_(items, count) {}
 
     // Копия динамического массива
     explicit ArraySequence(const DynamicArray<T>& array) : items_(array) {}
@@ -30,7 +30,7 @@ public:
     // items_ хранится по значению, а DynamicArray сам умеет копироваться и удаляться.
 
     const T& Get(std::size_t index) const override { return items_.Get(index); }
-    std::size_t GetLength() const override { return items_.GetCount(); }
+    unsigned long GetLength() const override { return items_.GetCount(); }
     const T& GetFirst() const override { return items_.GetFirst(); }
     const T& GetLast() const override { return items_.GetLast(); }
 
@@ -56,7 +56,7 @@ template <class T>
 class MutableArraySequence : public ArraySequence<T> {
 public:
     MutableArraySequence() = default;
-    MutableArraySequence(const T* items, std::size_t count) : ArraySequence<T>(items, count) {}
+    MutableArraySequence(const T* items, unsigned long count) : ArraySequence<T>(items, count) {}
     explicit MutableArraySequence(const DynamicArray<T>& array) : ArraySequence<T>(array) {}
     explicit MutableArraySequence(const Sequence<T>& other) : ArraySequence<T>(other) {}
 
@@ -75,8 +75,8 @@ public:
     T* end() { return this->items_.end(); }
 
     // Заранее выделить память под capacity элементов (полезно перед серией Append)
-    void Reserve(std::size_t capacity) { this->items_.Reserve(capacity); }
-    std::size_t GetCapacity() const { return this->items_.GetCapacity(); }
+    void Reserve(unsigned long capacity) { this->items_.Reserve(capacity); }
+    unsigned long GetCapacity() const { return this->items_.GetCapacity(); }
 
 protected:
     Sequence<T>* Instance() override { return this; }
@@ -87,7 +87,7 @@ template <class T>
 class ImmutableArraySequence : public ArraySequence<T> {
 public:
     ImmutableArraySequence() = default;
-    ImmutableArraySequence(const T* items, std::size_t count) : ArraySequence<T>(items, count) {}
+    ImmutableArraySequence(const T* items, unsigned long count) : ArraySequence<T>(items, count) {}
     explicit ImmutableArraySequence(const DynamicArray<T>& array) : ArraySequence<T>(array) {}
     explicit ImmutableArraySequence(const Sequence<T>& other) : ArraySequence<T>(other) {}
 

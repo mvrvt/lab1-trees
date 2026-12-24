@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>   // std::size_t
+#include <limits>    // std::numeric_limits
 #include <stdexcept> // std::invalid_argument
 #include <utility>   // std::move, std::swap
 
@@ -103,7 +104,7 @@ public:
     LinkedList() = default;
 
     // Копия count элементов обычного массива items
-    LinkedList(const T* items, std::size_t count) {
+    LinkedList(const T* items, unsigned long count) {
         if (items == nullptr && count > 0)
             throw std::invalid_argument("LinkedList: items is nullptr");
         try {
@@ -152,8 +153,8 @@ public:
     ~LinkedList() override { Clear(); }
 
     // ---------- Информация ----------
-    std::size_t GetCount() const override { return size_; }
-    std::size_t GetLength() const { return size_; } // то же, что GetCount (название из задания)
+    unsigned long GetCount() const override { return size_; }
+    unsigned long GetLength() const { return size_; } // то же, что GetCount (название из задания)
 
     // ---------- Доступ ----------
     const T& Get(std::size_t index) const override { return GetNode(index)->data; } // O(n)
@@ -209,11 +210,11 @@ public:
     }
 
     // ---------- Изменение ----------
-    void Append(const T& value) { LinkAtEnd(new Node(value)); } // O(1)
-    void Append(T&& value) { LinkAtEnd(new Node(std::move(value))); }
+    void Append(const T& value) { LinkAtEnd(CreateNode(value)); } // O(1)
+    void Append(T&& value) { LinkAtEnd(CreateNode(std::move(value))); }
 
-    void Prepend(const T& value) { LinkAtStart(new Node(value)); } // O(1)
-    void Prepend(T&& value) { LinkAtStart(new Node(std::move(value))); }
+    void Prepend(const T& value) { LinkAtStart(CreateNode(value)); } // O(1)
+    void Prepend(T&& value) { LinkAtStart(CreateNode(std::move(value))); }
 
     // Вставить так, чтобы новый элемент получил индекс index; index == GetCount() - вставка в конец. O(n)
     void InsertAt(const T& value, std::size_t index) {
@@ -228,7 +229,7 @@ public:
             return;
         }
         Node* prev = GetNode(index - 1);
-        Node* node = new Node(value);
+        Node* node = CreateNode(value);
         node->next = prev->next;
         prev->next = node;
         ++size_;
@@ -315,6 +316,13 @@ private:
         return node;
     }
 
+    template <class U>
+    Node* CreateNode(U&& value) const {
+        if (size_ == std::numeric_limits<unsigned long>::max())
+            throw std::length_error("LinkedList: element count limit reached");
+        return new Node(std::forward<U>(value));
+    }
+
     void LinkAtEnd(Node* node) {
         if (tail_ == nullptr)
             head_ = node;
@@ -334,5 +342,5 @@ private:
 
     Node* head_ = nullptr;
     Node* tail_ = nullptr;
-    std::size_t size_ = 0;
+    unsigned long size_ = 0;
 };
