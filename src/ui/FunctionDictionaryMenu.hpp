@@ -6,7 +6,7 @@
 #include <iostream>
 #include <string>
 
-#include "tree/BinarySearchTree.hpp"
+#include "tree/BinarySearchTreePrint.hpp"
 #include "types/Functions.hpp"
 #include "ui/Input.hpp"
 
@@ -63,7 +63,7 @@ inline void RunFunctionDictionaryMenu(Balancing balancing) {
             std::cout << "Ошибка: " << error.what() << "\n";
         }
         std::cout << "Дерево " << (balancing == Balancing::kAvl ? "AVL" : "BST") << "\n";
-        tree.PrintStructure(std::cout, [](int key, const Function& function) {
+        PrintStructure(std::cout, tree, [](int key, const Function& function) {
             std::string label = std::to_string(key);
             if (const auto* named = function.target<NamedFunction>()) {
                 label += " = ";

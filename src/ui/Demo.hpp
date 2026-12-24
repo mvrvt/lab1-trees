@@ -2,7 +2,7 @@
 
 #include <iostream>
 
-#include "tree/BinarySearchTree.hpp"
+#include "tree/BinarySearchTreePrint.hpp"
 
 // ========== Короткая демонстрация без ввода ==========
 // Показывает главное за один экран: AVL против обычного дерева на отсортированных
@@ -12,7 +12,7 @@ namespace ui {
 
 inline void PrintTreeInfo(const char* title, const BinarySearchTree<int>& tree) {
     std::cout << title << " (элементов: " << tree.GetCount() << ", высота: " << tree.GetHeight() << "):\n";
-    tree.PrintStructure(std::cout);
+    PrintStructure(std::cout, tree);
     std::cout << "\n";
 }
 

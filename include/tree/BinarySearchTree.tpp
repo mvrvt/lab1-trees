@@ -70,8 +70,7 @@ const typename BinarySearchTree<T, void>::BSTNode* BinarySearchTree<T, void>::BS
 // ---------- Создание и присваивание ----------
 
 template <typename T>
-BinarySearchTree<T, void>::BinarySearchTree(
-    Balancing balancing, EnumeratorFactory factory)
+BinarySearchTree<T, void>::BinarySearchTree(Balancing balancing, EnumeratorFactory factory) //TODO: Я верно понимаю, что можно просто писать BinarySearchTree<int> tree(balancing) и всё, верно? Я же могу при вызове этого конструктора не прописывать явно перечислитель, если стандартный меня устраивает? 
     : balancing_(balancing) {
     if (factory)
         enumerator_factory_ = std::move(factory);
@@ -251,9 +250,8 @@ template <typename U, typename Func>
     requires requires (Func& func, const T& value) {
         { func(value) } -> std::convertible_to<U>;
     }
-BinarySearchTree<U> BinarySearchTree<T, void>::Map(
-    Func func,
-    typename BinarySearchTree<U>::EnumeratorFactory factory) const {
+BinarySearchTree<U> BinarySearchTree<T, void>::Map(Func func,
+    typename BinarySearchTree<U>::EnumeratorFactory factory) const { //TODO: Что значит этот typename? 
     if constexpr (std::is_same_v<U, T>) {
         if (!factory)
             factory = enumerator_factory_;
@@ -420,28 +418,7 @@ void BinarySearchTree<T, void>::Swap(BinarySearchTree<T>& other) noexcept {
     std::swap(size_, other.size_);
     std::swap(balancing_, other.balancing_);
     std::swap(thread_order_, other.thread_order_);
-    enumerator_factory_.swap(other.enumerator_factory_);
-}
-
-// ---------- Печать структуры ----------
-
-template <typename T>
-void BinarySearchTree<T, void>::PrintStructure(std::ostream& out) const {
-    PrintStructure(out, [](const T& value) { return ToText(value); });
-}
-
-template <typename T>
-template <typename Label>
-void BinarySearchTree<T, void>::PrintStructure(std::ostream& out, Label label) const {
-    if (!root_) {
-        out << "(empty)\n";
-        return;
-    }
-    PrintNodeLabel(out, label(root_->value));
-    if (root_->left)
-        PrintBranch(out, root_->left.get(), 'L', !root_->right, label);
-    if (root_->right)
-        PrintBranch(out, root_->right.get(), 'R', true, label);
+    enumerator_factory_.swap(other.enumerator_factory_); //TODO: Почему swap() берётся из tuple? 
 }
 
 template <typename T>
@@ -533,7 +510,7 @@ const typename BinarySearchTree<T, void>::Node* BinarySearchTree<T, void>::FindP
 }
 
 template <typename T>
-const typename BinarySearchTree<T, void>::Node* BinarySearchTree<T, void>::NextThreaded(const Node* node, TraversalOrder order) const {
+const typename BinarySearchTree<T, void>::Node* BinarySearchTree<T, void>::NextThreaded(const Node* node, TraversalOrder order) const { //TODO: что делает этот метод? 
     const bool right_first = IsRightFirst(order);
     const auto& first = LinkForSide(node, right_first);
     const auto& second = LinkForSide(node, !right_first);
@@ -724,7 +701,7 @@ bool BinarySearchTree<T, void>::RemoveFrom(NodeLink& root, const T& value) {
 }
 
 template <typename T>
-typename BinarySearchTree<T, void>::NodeLink BinarySearchTree<T, void>::DetachMin(NodeLink& root) {
+typename BinarySearchTree<T, void>::NodeLink BinarySearchTree<T, void>::DetachMin(NodeLink& root) { //TODO: Что значат все эти typename? 
     AncestorPath path;
     Link link = &root;
     while ((*link)->left) {
@@ -823,41 +800,6 @@ void BinarySearchTree<T, void>::CopyNodes(const Node* source, NodeLink& destinat
     }
 }
 
-template <typename T>
-void BinarySearchTree<T, void>::PrintNodeLabel(std::ostream& out, const std::string& label) {
-    out << (label.empty() ? "\"\"" : label) << '\n';
-}
-
-template <typename T>
-template <typename Label>
-void BinarySearchTree<T, void>::PrintBranch(std::ostream& out, const Node* node, char side, bool is_last, Label& label) {
-    struct Frame {
-        const Node* node;
-        char side;
-        bool is_last;
-        std::size_t prefix_size;
-    };
-    std::string prefix;
-    DynamicArray<Frame> pending;
-    pending.Append(Frame{node, side, is_last, 0});
-    while (!pending.IsEmpty()) {
-        const Frame frame = pending.GetLast();
-        pending.RemoveLast();
-        prefix.resize(frame.prefix_size);
-        out << prefix << (frame.is_last ? "`-- " : "+-- ") << frame.side << ": ";
-        PrintNodeLabel(out, label(frame.node->value));
-
-        // Вертикальная линия продолжается, если у узла есть следующая ветвь на его уровне.
-        prefix += frame.is_last ? "    " : "|   ";
-        const Node* right = frame.node->right.get();
-        const Node* left = frame.node->left.get();
-        if (right)
-            pending.Append(Frame{right, 'R', true, prefix.size()});
-        if (left)
-            pending.Append(Frame{left, 'L', right == nullptr, prefix.size()});
-    }
-}
-
 // ========== Свободные операторы ==========
 
 template <typename T>
@@ -879,7 +821,7 @@ bool operator==(const BinarySearchTree<T>& a, const BinarySearchTree<T>& b) {
     if (a.GetCount() != b.GetCount())
         return false;
     // Сравниваем ключи в симметричном порядке, независимо от фабрик деревьев.
-    using Node = typename BinarySearchTree<T>::BSTNode;
+    using Node = typename BinarySearchTree<T>::BSTNode; //TODO: понять что это 
     auto first = MakeInOrderEnumerator<T, Node>(a.GetRoot());
     auto second = MakeInOrderEnumerator<T, Node>(b.GetRoot());
     while (first->MoveNext() && second->MoveNext()) {
@@ -894,15 +836,4 @@ bool operator==(const BinarySearchTree<T>& a, const BinarySearchTree<T>& b) {
 template <typename T>
 bool operator!=(const BinarySearchTree<T>& a, const BinarySearchTree<T>& b) {
     return !(a == b);
-}
-
-template <typename T>
-std::ostream& operator<<(std::ostream& out, const BinarySearchTree<T>& tree) {
-    out << '{';
-    bool first = true;
-    tree.Traverse(TraversalOrder::kLNR, [&out, &first](const T& value) {
-        out << (first ? "" : ", ") << ToText(value);
-        first = false;
-    });
-    return out << '}';
 }

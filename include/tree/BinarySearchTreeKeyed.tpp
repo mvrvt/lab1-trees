@@ -52,17 +52,8 @@ public:
             visit(entry.key, entry.value.value());
         });
     }
-
-    void PrintStructure(std::ostream& out) const {
-        PrintStructure(out, [](const TKey& key, const TValue&) { return ToText(key); });
-    }
-
-    template <typename Label>
-    void PrintStructure(std::ostream& out, Label label) const {
-        tree_.PrintStructure(out, [&label](const Entry& entry) {
-            return label(entry.key, entry.value.value());
-        });
-    }
+    
+    const auto* GetRoot() const { return tree_.GetRoot(); }
 
 private:
     BinarySearchTree<Entry> tree_;

@@ -7,7 +7,7 @@
 #include <gtest/gtest.h>
 
 #include "TestHelpers.hpp"
-#include "tree/BinarySearchTree.hpp"
+#include "tree/BinarySearchTreePrint.hpp"
 
 namespace {
 
@@ -247,7 +247,7 @@ TEST(Traversal, AsICollection) {
 TEST(Traversal, PrintStructure) {
     BinarySearchTree<int> tree = MakeSampleTree();
     std::ostringstream out;
-    tree.PrintStructure(out);
+    PrintStructure(out, tree);
     const std::string expected =
         "5\n"
         "+-- L: 3\n"
@@ -260,7 +260,7 @@ TEST(Traversal, PrintStructure) {
 
     BinarySearchTree<int> empty;
     std::ostringstream empty_out;
-    empty.PrintStructure(empty_out);
+    PrintStructure(empty_out, empty);
     EXPECT_EQ(empty_out.str(), "(empty)\n");
 }
 
@@ -269,14 +269,14 @@ TEST(Traversal, PrintStructureOneChild) {
     right_only.Insert(1);
     right_only.Insert(2);
     std::ostringstream right_out;
-    right_only.PrintStructure(right_out);
+    PrintStructure(right_out, right_only);
     EXPECT_EQ(right_out.str(), "1\n`-- R: 2\n");
 
     BinarySearchTree<int> left_only(Balancing::kNone);
     left_only.Insert(2);
     left_only.Insert(1);
     std::ostringstream left_out;
-    left_only.PrintStructure(left_out);
+    PrintStructure(left_out, left_only);
     EXPECT_EQ(left_out.str(), "2\n`-- L: 1\n");
 }
 
@@ -286,13 +286,13 @@ TEST(Traversal, PrintStructureUtf8AndEmptyLabel) {
     tree.Insert("");
     tree.Insert("слон");
     std::ostringstream out;
-    tree.PrintStructure(out);
+    PrintStructure(out, tree);
     EXPECT_EQ(out.str(), "кот\n+-- L: \"\"\n`-- R: слон\n");
 
     BinarySearchTree<std::string> empty_label;
     empty_label.Insert("");
     std::ostringstream root_out;
-    empty_label.PrintStructure(root_out);
+    PrintStructure(root_out, empty_label);
     EXPECT_EQ(root_out.str(), "\"\"\n");
 }
 
@@ -301,7 +301,7 @@ TEST(Traversal, PrintStructureDistinctDoubleLabels) {
     tree.Insert(1.0);
     tree.Insert(std::nextafter(1.0, 2.0));
     std::ostringstream out;
-    tree.PrintStructure(out);
+    PrintStructure(out, tree);
     EXPECT_EQ(out.str(), "1\n`-- R: 1.0000000000000002\n");
 }
 
@@ -311,7 +311,7 @@ TEST(Traversal, PrintStructureDegenerate) {
     for (int value = 0; value < n; ++value)
         tree.Insert(value);
     std::ostringstream out;
-    tree.PrintStructure(out);
+    PrintStructure(out, tree);
 
     std::istringstream lines(out.str());
     std::string line;

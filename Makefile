@@ -20,7 +20,7 @@ rebuild-release:
 run: rebuild
 	./build/lab1
 
-rrr: rebuild-release
+rebuild_run_release: rebuild-release
 	./build-release/lab1
 
 run-release:

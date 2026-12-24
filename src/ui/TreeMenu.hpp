@@ -7,7 +7,7 @@
 #include <random>
 #include <string>
 
-#include "tree/BinarySearchTree.hpp"
+#include "tree/BinarySearchTreePrint.hpp"
 #include "types/Functions.hpp"
 #include "ui/ElementTraits.hpp"
 #include "ui/Input.hpp"
@@ -116,7 +116,7 @@ private:
     // После изменений печатаем небольшие деревья, для больших показываем сводку.
     static void PrintTree(const Tree& tree) {
         if (tree.GetCount() <= kStructurePrintLimit) {
-            tree.PrintStructure(std::cout);
+            PrintStructure(std::cout, tree);
         } else {
             std::cout << "(дерево большое: " << tree.GetCount() << " элементов, высота " << tree.GetHeight()
                       << "; структура - пункт 9)\n";
@@ -369,7 +369,7 @@ private:
         if (count > kStructurePrintLimit &&
             !AskYesNo("В дереве " + std::to_string(count) + " элементов. Печатать структуру?"))
             return;
-        tree_.PrintStructure(std::cout);
+        PrintStructure(std::cout, tree_);
         std::cout << "Элементы (operator<<): ";
         if (count <= kValuesPrintLimit)
             std::cout << tree_ << "\n";

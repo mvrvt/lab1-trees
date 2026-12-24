@@ -8,7 +8,6 @@
 #include <utility> // std::move, std::swap
 #include <variant> // std::variant, std::get_if
 #include <optional> // std::optional
-#include <ostream> // std::ostream
 #include <stdexcept> // std::logic_error
 #include <string> // std::string
 #include <type_traits> // std::is_same_v
@@ -30,7 +29,7 @@ enum class Balancing {
 };
 
 template <typename T, typename TValue = void>
-class BinarySearchTree; //TODO: Что это и зачем это надо? 
+class BinarySearchTree;
 
 template <typename T>
 class BinarySearchTree<T, void> : public ICollection<T>, public IEnumerable<T> {
@@ -86,8 +85,7 @@ public:
     using EnumeratorFactory = std::function<std::unique_ptr<IEnumerator<T>>(const Node*)>;
     static constexpr std::size_t kNotFound = static_cast<std::size_t>(-1);
 
-    explicit BinarySearchTree(Balancing balancing = Balancing::kAvl,
-                              EnumeratorFactory factory = {});
+    explicit BinarySearchTree(Balancing balancing = Balancing::kAvl, EnumeratorFactory factory = {});
 
     BinarySearchTree(const BinarySearchTree<T>& other);
 
@@ -214,14 +212,6 @@ public:
 
     void Swap(BinarySearchTree<T>& other) noexcept;
 
-    // ---------- Печать структуры ----------
-
-    // Корень выводится первым, затем левая и правая ветви с метками L и R.
-    void PrintStructure(std::ostream& out) const;
-
-    template <typename Label>
-    void PrintStructure(std::ostream& out, Label label) const;
-
     bool IsValid() const;
 
 private:
@@ -279,7 +269,7 @@ private:
 
     // ---------- AVL: высоты, баланс, повороты ----------
 
-    static int Height(const Node* node);
+    static int Height(const Node* node); //TODO: почему они статики?
 
     static unsigned long Size(const Node* node);
 
@@ -297,18 +287,10 @@ private:
 
     static void CopyNodes(const Node* source, NodeLink& destination);
 
-    static void PrintNodeLabel(std::ostream& out, const std::string& label);
-
-    template <typename Label>
-    static void PrintBranch(std::ostream& out, const Node* node, char side, bool is_last, Label& label);
-
     NodeLink root_;
     unsigned long size_ = 0;
     Balancing balancing_ = Balancing::kAvl;
     std::optional<TraversalOrder> thread_order_;
-    // Node* thread_head_ = nullptr;
-    // TraversalOrder thread_order_ = TraversalOrder::kLNR;
-    // bool is_threaded_ = false;
     EnumeratorFactory enumerator_factory_ = &MakeInOrderEnumerator<T, Node>;
 };
 
@@ -325,9 +307,6 @@ bool operator==(const BinarySearchTree<T>& a, const BinarySearchTree<T>& b);
 
 template <typename T>
 bool operator!=(const BinarySearchTree<T>& a, const BinarySearchTree<T>& b);
-
-template <typename T>
-std::ostream& operator<<(std::ostream& out, const BinarySearchTree<T>& tree);
 
 #include "BinarySearchTree.tpp"
 #include "BinarySearchTreeSerialization.tpp"

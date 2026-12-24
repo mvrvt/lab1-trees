@@ -4,7 +4,7 @@
 
 #include <gtest/gtest.h>
 
-#include "tree/BinarySearchTree.hpp"
+#include "tree/BinarySearchTreePrint.hpp"
 #include "types/Person.hpp"
 
 namespace {

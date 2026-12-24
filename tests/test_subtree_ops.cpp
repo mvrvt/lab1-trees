@@ -5,7 +5,7 @@
 #include <gtest/gtest.h>
 
 #include "TestHelpers.hpp"
-#include "tree/BinarySearchTree.hpp"
+#include "tree/BinarySearchTreePrint.hpp"
 
 namespace {
 
