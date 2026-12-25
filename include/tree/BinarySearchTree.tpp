@@ -3,7 +3,7 @@
 // ---------- Связи узла ----------
 
 template <typename T>
-typename BinarySearchTree<T, void>::BSTNode* BinarySearchTree<T, void>::NodeLink::get() const {
+BinarySearchTree<T, void>::BSTNode* BinarySearchTree<T, void>::NodeLink::get() const {
     const auto* child = std::get_if<std::unique_ptr<BSTNode>>(&pointer_);
     return child ? child->get() : nullptr;
 }
@@ -12,10 +12,10 @@ template <typename T>
 BinarySearchTree<T, void>::NodeLink::operator bool() const { return get() != nullptr; }
 
 template <typename T>
-typename BinarySearchTree<T, void>::BSTNode* BinarySearchTree<T, void>::NodeLink::operator->() const { return get(); }
+BinarySearchTree<T, void>::BSTNode* BinarySearchTree<T, void>::NodeLink::operator->() const { return get(); }
 
 template <typename T>
-typename BinarySearchTree<T, void>::NodeLink& BinarySearchTree<T, void>::NodeLink::operator=(std::unique_ptr<BSTNode> child) noexcept {
+BinarySearchTree<T, void>::NodeLink& BinarySearchTree<T, void>::NodeLink::operator=(std::unique_ptr<BSTNode> child) noexcept {
     pointer_ = std::move(child);
     return *this;
 }
@@ -24,7 +24,7 @@ template <typename T>
 bool BinarySearchTree<T, void>::NodeLink::IsThread() const { return std::holds_alternative<BSTNode*>(pointer_); }
 
 template <typename T>
-typename BinarySearchTree<T, void>::BSTNode* BinarySearchTree<T, void>::NodeLink::GetThread() const {
+BinarySearchTree<T, void>::BSTNode* BinarySearchTree<T, void>::NodeLink::GetThread() const {
     const auto* thread = std::get_if<BSTNode*>(&pointer_);
     return thread ? *thread : nullptr;
 }
@@ -50,10 +50,10 @@ template <typename T>
 const T& BinarySearchTree<T, void>::BSTNode::GetValue() const { return value; }
 
 template <typename T>
-const typename BinarySearchTree<T, void>::BSTNode* BinarySearchTree<T, void>::BSTNode::GetLeft() const { return left.get(); }
+const BinarySearchTree<T, void>::BSTNode* BinarySearchTree<T, void>::BSTNode::GetLeft() const { return left.get(); }
 
 template <typename T>
-const typename BinarySearchTree<T, void>::BSTNode* BinarySearchTree<T, void>::BSTNode::GetRight() const { return right.get(); }
+const BinarySearchTree<T, void>::BSTNode* BinarySearchTree<T, void>::BSTNode::GetRight() const { return right.get(); }
 
 template <typename T>
 bool BinarySearchTree<T, void>::BSTNode::IsLeftThread() const { return left.IsThread(); }
@@ -62,15 +62,15 @@ template <typename T>
 bool BinarySearchTree<T, void>::BSTNode::IsRightThread() const { return right.IsThread(); }
 
 template <typename T>
-const typename BinarySearchTree<T, void>::BSTNode* BinarySearchTree<T, void>::BSTNode::GetLeftThread() const { return left.GetThread(); }
+const BinarySearchTree<T, void>::BSTNode* BinarySearchTree<T, void>::BSTNode::GetLeftThread() const { return left.GetThread(); }
 
 template <typename T>
-const typename BinarySearchTree<T, void>::BSTNode* BinarySearchTree<T, void>::BSTNode::GetRightThread() const { return right.GetThread(); }
+const BinarySearchTree<T, void>::BSTNode* BinarySearchTree<T, void>::BSTNode::GetRightThread() const { return right.GetThread(); }
 
 // ---------- Создание и присваивание ----------
 
 template <typename T>
-BinarySearchTree<T, void>::BinarySearchTree(Balancing balancing, EnumeratorFactory factory) //TODO: Я верно понимаю, что можно просто писать BinarySearchTree<int> tree(balancing) и всё, верно? Я же могу при вызове этого конструктора не прописывать явно перечислитель, если стандартный меня устраивает? 
+BinarySearchTree<T, void>::BinarySearchTree(Balancing balancing, EnumeratorFactory factory)
     : balancing_(balancing) {
     if (factory)
         enumerator_factory_ = std::move(factory);
@@ -127,7 +127,7 @@ template <typename T>
 unsigned long BinarySearchTree<T, void>::GetHeight() const { return static_cast<unsigned long>(Height(root_.get())); }
 
 template <typename T>
-const typename BinarySearchTree<T, void>::BSTNode* BinarySearchTree<T, void>::GetRoot() const { return root_.get(); }
+const BinarySearchTree<T, void>::BSTNode* BinarySearchTree<T, void>::GetRoot() const { return root_.get(); }
 
 // ---------- Поиск ----------
 
@@ -251,7 +251,7 @@ template <typename U, typename Func>
         { func(value) } -> std::convertible_to<U>;
     }
 BinarySearchTree<U> BinarySearchTree<T, void>::Map(Func func,
-    typename BinarySearchTree<U>::EnumeratorFactory factory) const { //TODO: Что значит этот typename? 
+    BinarySearchTree<U>::EnumeratorFactory factory) const {
     if constexpr (std::is_same_v<U, T>) {
         if (!factory)
             factory = enumerator_factory_;
@@ -418,7 +418,7 @@ void BinarySearchTree<T, void>::Swap(BinarySearchTree<T>& other) noexcept {
     std::swap(size_, other.size_);
     std::swap(balancing_, other.balancing_);
     std::swap(thread_order_, other.thread_order_);
-    enumerator_factory_.swap(other.enumerator_factory_); //TODO: Почему swap() берётся из tuple? 
+    std::swap(enumerator_factory_, other.enumerator_factory_);
 }
 
 template <typename T>
@@ -481,7 +481,7 @@ auto& BinarySearchTree<T, void>::LinkForSide(NodePtr node, bool right) {
 }
 
 template <typename T>
-const typename BinarySearchTree<T, void>::Node* BinarySearchTree<T, void>::FirstInSubtree(const Node* node, TraversalOrder order) {
+const BinarySearchTree<T, void>::Node* BinarySearchTree<T, void>::FirstInSubtree(const Node* node, TraversalOrder order) {
     if (order == TraversalOrder::kNLR || order == TraversalOrder::kNRL)
         return node;
 
@@ -499,7 +499,7 @@ const typename BinarySearchTree<T, void>::Node* BinarySearchTree<T, void>::First
 }
 
 template <typename T>
-const typename BinarySearchTree<T, void>::Node* BinarySearchTree<T, void>::FindParent(const Node* node) const {
+const BinarySearchTree<T, void>::Node* BinarySearchTree<T, void>::FindParent(const Node* node) const {
     const Node* parent = nullptr;
     const Node* current = root_.get();
     while (current != node) {
@@ -510,12 +510,12 @@ const typename BinarySearchTree<T, void>::Node* BinarySearchTree<T, void>::FindP
 }
 
 template <typename T>
-const typename BinarySearchTree<T, void>::Node* BinarySearchTree<T, void>::NextThreaded(const Node* node, TraversalOrder order) const { //TODO: что делает этот метод? 
+const BinarySearchTree<T, void>::Node* BinarySearchTree<T, void>::NextThreaded(const Node* node, TraversalOrder order) const {
     const bool right_first = IsRightFirst(order);
     const auto& first = LinkForSide(node, right_first);
     const auto& second = LinkForSide(node, !right_first);
 
-    // Прямой обход: сначала первый потомок, затем второй потомок или прошивка.
+    // Прямой обход (КЛП, КПЛ): сначала первый потомок, затем второй потомок или прошивка.
     if (order == TraversalOrder::kNLR || order == TraversalOrder::kNRL) {
         if (first)
             return first.get();
@@ -525,11 +525,11 @@ const typename BinarySearchTree<T, void>::Node* BinarySearchTree<T, void>::NextT
     if (second.IsThread())
         return second.GetThread();
 
-    // Симметричный обход: первый узел второго поддерева.
+    // Симметричный обход (ЛКП, ПКЛ): первый узел второго поддерева.
     if (order == TraversalOrder::kLNR || order == TraversalOrder::kRNL)
         return FirstInSubtree(second.get(), order);
 
-    // Обратный обход: родитель или первый лист его ещё не посещённого поддерева.
+    // Обратный обход (ЛПК, ПЛК): родитель или первый лист его ещё не посещённого поддерева.
     const Node* parent = FindParent(node);
     if (!parent)
         return nullptr;
@@ -568,7 +568,7 @@ bool BinarySearchTree<T, void>::SameSubtrees(const Node* first, const Node* seco
 }
 
 template <typename T>
-const typename BinarySearchTree<T, void>::Node* BinarySearchTree<T, void>::FindNode(const T& value) const {
+const BinarySearchTree<T, void>::Node* BinarySearchTree<T, void>::FindNode(const T& value) const {
     RequireFiniteValue(value);
     const Node* node = root_.get();
     while (node != nullptr) {
@@ -627,7 +627,7 @@ void BinarySearchTree<T, void>::AncestorPath::Push(Link link) {
 }
 
 template <typename T>
-typename BinarySearchTree<T, void>::Link BinarySearchTree<T, void>::AncestorPath::Pop() {
+BinarySearchTree<T, void>::Link BinarySearchTree<T, void>::AncestorPath::Pop() {
     --count_;
     if (count_ < kInlineCount)
         return links_[count_];
@@ -640,7 +640,7 @@ template <typename T>
 bool BinarySearchTree<T, void>::AncestorPath::IsEmpty() const { return count_ == 0; }
 
 template <typename T>
-typename BinarySearchTree<T, void>::Link BinarySearchTree<T, void>::LocateLink(NodeLink& root, const T& value, AncestorPath& path) {
+BinarySearchTree<T, void>::Link BinarySearchTree<T, void>::LocateLink(NodeLink& root, const T& value, AncestorPath& path) {
     Link link = &root;
     while (*link) {
         Node* node = link->get();
@@ -701,7 +701,7 @@ bool BinarySearchTree<T, void>::RemoveFrom(NodeLink& root, const T& value) {
 }
 
 template <typename T>
-typename BinarySearchTree<T, void>::NodeLink BinarySearchTree<T, void>::DetachMin(NodeLink& root) { //TODO: Что значат все эти typename? 
+BinarySearchTree<T, void>::NodeLink BinarySearchTree<T, void>::DetachMin(NodeLink& root) {
     AncestorPath path;
     Link link = &root;
     while ((*link)->left) {
@@ -821,7 +821,7 @@ bool operator==(const BinarySearchTree<T>& a, const BinarySearchTree<T>& b) {
     if (a.GetCount() != b.GetCount())
         return false;
     // Сравниваем ключи в симметричном порядке, независимо от фабрик деревьев.
-    using Node = typename BinarySearchTree<T>::BSTNode; //TODO: понять что это 
+    using Node = BinarySearchTree<T>::BSTNode;
     auto first = MakeInOrderEnumerator<T, Node>(a.GetRoot());
     auto second = MakeInOrderEnumerator<T, Node>(b.GetRoot());
     while (first->MoveNext() && second->MoveNext()) {

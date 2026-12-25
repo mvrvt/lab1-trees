@@ -142,9 +142,8 @@ public:
         requires requires (Func& func, const T& value) {
             { func(value) } -> std::convertible_to<U>;
         }
-    BinarySearchTree<U> Map(
-        Func func,
-        typename BinarySearchTree<U>::EnumeratorFactory factory = {}) const;
+    BinarySearchTree<U> Map(Func func,
+        BinarySearchTree<U>::EnumeratorFactory factory = {}) const;
 
     template <typename Func>
         requires requires (Func& predicate, const T& value) {
@@ -269,7 +268,7 @@ private:
 
     // ---------- AVL: высоты, баланс, повороты ----------
 
-    static int Height(const Node* node); //TODO: почему они статики?
+    static int Height(const Node* node);
 
     static unsigned long Size(const Node* node);
 
